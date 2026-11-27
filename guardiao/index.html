@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GELO — Guardião</title>
+<style>
+  html,body{margin:0;height:100%;background:#fff;overflow:hidden}
+  body{display:grid;place-items:center;height:100dvh}
+  video{
+    display:block;
+    height:100dvh;width:auto;
+    max-width:100vw;max-height:100dvh;
+    aspect-ratio:9/16;object-fit:contain;
+    background:#fff;
+    pointer-events:none;
+    -webkit-user-select:none;user-select:none;
+  }
+  video::-webkit-media-controls,
+  video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
+</style>
+</head>
+<body>
+<video src="guardiao.mp4" poster="poster.jpg" autoplay muted loop playsinline
+       disablepictureinpicture disableremoteplayback preload="auto" aria-label="Guardião GELO em loop"></video>
+<script>
+  // Se o navegador bloquear o autoplay (ex.: modo economia), retoma no primeiro toque.
+  const v = document.querySelector('video');
+  const go = () => v.play().catch(() => {});
+  go();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) go(); });
+  ['pointerdown', 'touchstart', 'keydown'].forEach(e => addEventListener(e, go, { once: true, passive: true }));
+</script>
+</body>
+</html>

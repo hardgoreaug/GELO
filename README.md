@@ -10,3 +10,7 @@ Apresentação interativa do logo GELO em 3D.
   4. Contorno branco vazado sobre fogo
 
 O fogo do modo 4 é gerado em tempo real. Para usar uma foto no lugar, coloque um arquivo `fogo.jpg` na raiz do repositório.
+
+## Guardião
+
+`/guardiao/` — animação do Guardião em loop (8 s, 30 fps, 1080×1920), centralizada em fundo branco, sem controles.
