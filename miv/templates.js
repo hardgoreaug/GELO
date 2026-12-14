@@ -145,7 +145,7 @@ const TPLS = [
   },
   {
     id: 'story-evento', name: 'Story 9:16 · evento', W: 1080, H: 1920, keys: ['azul', 'vermelho', 'neutro'], arm: true,
-    fields: { titulo: 'Primavera com gelinho', data: '21.03.27', hora: '20h', local: 'São Paulo · SP' },
+    fields: { titulo: 'Noite de abertura', data: '21.03.27', hora: '20h', local: 'São Paulo · SP' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080, blockC = s.key === 'neutro' ? '#000' : K.bg;
       alpha(ctx, 0, 0, W, H, W / 64);
@@ -168,33 +168,8 @@ const TPLS = [
     },
   },
   {
-    id: 'story-player', name: 'Story 9:16 · player', W: 1080, H: 1920, keys: ['vermelho', 'azul', 'neutro'], arm: false,
-    note: 'kit painel · no vermelho, o logo é máscara de lava',
-    fields: { titulo: 'GELO radio', faixa: "05  1'44", presets: 'projetos, agenda, sobre, contato' },
-    draw(ctx, W, H, s, r) {
-      const K = KEY[s.key], u = W / 1080;
-      if (s.key === 'neutro') alpha(ctx, 0, 0, W, H, W / 64); else fill(ctx, K.bg, 0, 0, W, H);
-      const fg = s.key === 'neutro' ? '#000' : '#fff', sw = 3 * u;
-      mono(ctx, 'GELO', 56 * u, 110 * u, 24 * u, fg, { weight: 600 });
-      mono(ctx, 'system G-EX · 2027', W - 56 * u, 110 * u, 20 * u, fg, { align: 'right' });
-      const fpW = W - 112 * u, fp = PANEL.faceplate({ w: fpW, h: fpW * .52 }), fy = 300 * u;
-      drawPanel(ctx, fp, 56 * u, fy, 1, fg, sw);
-      // janela do visor: o logo mora aqui dentro
-      const wx = 56 * u + fpW * .16, wy = fy + fp.h * .2, ww = fpW * .68, wh = fp.h * .52;
-      ctx.save(); ctx.beginPath(); ctx.roundRect(wx, wy, ww, wh, fp.h * .1); ctx.clip();
-      logo(ctx, { version: s.key === 'vermelho' ? 'lava' : s.key === 'azul' ? 'branco' : 'preto', dark: K.dark, euler: angle(r, ['oficial', 'ascendente', 'tres4'], 1.4), cx: wx + ww / 2 + jit(r, ww * .1), cy: wy + wh / 2, width: ww * (1.05 + r() * .5) });
-      ctx.restore();
-      drawPanel(ctx, PANEL.track({ w: W - 112 * u, h: 64 * u, text: 'GELO ' + s.f.faixa }), 56 * u, fy + fp.h + 60 * u, 1, fg, sw);
-      drawPanel(ctx, PANEL.eq({ w: W - 112 * u, h: 330 * u, bars: 28, segs: 14, seed: (s.seed % 1000) + 3 }), 56 * u, fy + fp.h + 170 * u, 1, fg, 2 * u);
-      const names = s.f.presets.split(',').map(t => t.trim()), on = Math.floor(r() * 4), pw = (W - 112 * u - 3 * 24 * u) / 4;
-      names.slice(0, 4).forEach((n, i) => drawPanel(ctx, PANEL.preset({ w: pw, h: pw * .52, n: String(i + 1), on: i === on, label: n }), 56 * u + i * (pw + 24 * u), H - 520 * u, 1, fg, sw));
-      title(ctx, s.f.titulo, 56 * u, H - 120 * u, W - 112 * u, 110 * u, fg, { anchor: 'bottom' });
-      mono(ctx, 'gelohub.com.br', 56 * u, H - 60 * u, 20 * u, fg);
-    },
-  },
-  {
     id: 'post-agenda', name: 'Post 4:5 · agenda', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'], arm: false, note: 'kit painel · cada data é um preset',
-    fields: { titulo: 'agenda', d1: '12.04 · Back to GELO', d2: '21.04 · Primavera com gelinho', d3: '03.05 · Sessão aberta', d4: '17.05 · Mostra GELO' },
+    fields: { titulo: 'agenda', d1: '12.04 · Abertura da temporada', d2: '21.04 · Leitura pública', d3: '03.05 · Sessão de cinema', d4: '17.05 · Mostra de processos' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080;
       fill(ctx, s.key === 'neutro' ? '#fff' : K.bg, 0, 0, W, H);
@@ -235,20 +210,76 @@ const TPLS = [
     },
   },
   {
-    id: 'playlist', name: 'Capa de playlist 1:1', W: 1080, H: 1080, keys: ['vermelho', 'azul', 'neutro'], arm: false, note: 'kit painel',
-    fields: { titulo: 'Ponto de fusão', vol: 'vol. 01' },
+    id: 'ficha', name: 'Post 4:5 · ficha técnica', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'], arm: false, note: 'kit painel · créditos de projeto',
+    fields: { projeto: 'Mostra de processos', linhas: 'realização: GELO\ndireção artística: Nome Sobrenome\nprodução executiva: Nome Sobrenome\ncuradoria: Nome Sobrenome\nidentidade visual: Nome Sobrenome\nano: 2027' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080;
-      if (s.key === 'neutro') alpha(ctx, 0, 0, W, H, W / 64); else fill(ctx, K.bg, 0, 0, W, H);
-      const fg = s.key === 'neutro' ? '#000' : '#fff', sw = 3 * u;
-      drawPanel(ctx, PANEL.eq({ w: W - 112 * u, h: 520 * u, bars: 22, segs: 16, seed: (s.seed % 997) + 1 }), 56 * u, 150 * u, 1, fg, 2.2 * u);
-      logo(ctx, { version: s.key === 'vermelho' ? 'lava' : s.key === 'azul' ? 'branco' : 'preto', dark: K.dark, euler: angle(r, ['ascendente', 'oficial', 'tres4'], 1.5), cx: W * (.5 + jit(r, .08)), cy: 430 * u, width: W * (.95 + r() * .25) });
-      drawPanel(ctx, PANEL.knob({ d: 230 * u, angle: jit(r, 120), label: 'vol' }), W - 286 * u, H - 300 * u, 1, fg, sw);
-      drawPanel(ctx, PANEL.wave({ w: 260 * u, h: 80 * u, cycles: 2 + r() * 2 }), 56 * u, H - 290 * u, 1, fg, sw);
-      title(ctx, s.f.titulo, 56 * u, H - 120 * u, W * .62, 76 * u, fg, { anchor: 'bottom' });
-      mono(ctx, s.f.vol, 56 * u, H - 60 * u, 20 * u, fg);
-      mono(ctx, 'GELO', 56 * u, 90 * u, 22 * u, fg, { weight: 600 });
-      mono(ctx, 'playlist', W - 56 * u, 90 * u, 22 * u, fg, { align: 'right' });
+      fill(ctx, s.key === 'neutro' ? '#fff' : K.bg, 0, 0, W, H);
+      const fg = s.key === 'neutro' ? '#000' : '#fff';
+      drawPanel(ctx, PANEL.display({ w: W - 112 * u, h: 92 * u, label: 'mode', text: 'ficha técnica' }), 56 * u, 70 * u, 1, fg, 3 * u);
+      const t = title(ctx, s.f.projeto, 56 * u, 300 * u, W - 112 * u, 96 * u, fg);
+      const rows = String(s.f.linhas).split('\n').map(l => l.split(':')).filter(x => x[0].trim()).slice(0, 8);
+      let y = t.bottom + 110 * u;
+      rows.forEach(([k, ...v]) => {
+        fill(ctx, fg, 56 * u, y - 44 * u, W - 112 * u, 1.5 * u);
+        mono(ctx, k.trim(), 56 * u, y, 18 * u, fg);
+        title(ctx, v.join(':').trim(), W * .46, y + 2 * u, W * .5, 32 * u, fg, { weight: 600, tr: -.02 });
+        y += 92 * u;
+      });
+      const sp = logoSprite(s.key === 'neutro' ? 'preto' : 'branco', K.dark, angle(r, ['oficial', 'ascendente']), 300 * u);
+      ctx.drawImage(sp.img, W - 56 * u - sp.W * .95, H - 40 * u - sp.H * .85);
+      mono(ctx, 'gelohub.com.br', 56 * u, H - 50 * u, 20 * u, fg);
+    },
+  },
+  {
+    id: 'convocatoria', name: 'Story 9:16 · convocatória', W: 1080, H: 1920, keys: ['azul', 'vermelho', 'neutro'], arm: false, note: 'kit painel · cada etapa é um preset',
+    fields: { titulo: 'Convocatória aberta', sub: 'residência artística 2027', e1: 'inscrições · até 30.04', e2: 'seleção · 15.05', e3: 'resultado · 30.05' },
+    draw(ctx, W, H, s, r) {
+      const K = KEY[s.key], u = W / 1080, acc = s.key === 'neutro' ? '#000' : K.bg;
+      alpha(ctx, 0, 0, W, H, W / 64);
+      fill(ctx, acc, 0, 0, W, 760 * u);
+      mono(ctx, 'GELO', 56 * u, 110 * u, 24 * u, '#fff', { weight: 600 });
+      mono(ctx, 'open call', W - 56 * u, 110 * u, 22 * u, '#fff', { align: 'right' });
+      const t = title(ctx, s.f.titulo, 56 * u, 620 * u, W - 112 * u, 150 * u, '#fff', { anchor: 'bottom' });
+      mono(ctx, s.f.sub, 56 * u, 700 * u, 24 * u, '#fff');
+      logo(ctx, { version: 'preto', dark: false, euler: angle(r, ['oficial', 'ascendente', 'tres4'], 1.4), cx: W * (.5 + jit(r, .06)), cy: 1000 * u, width: W * (.86 + r() * .2) });
+      ctx.fillStyle = '#fff'; ctx.fillRect(48 * u, 1250 * u, W - 96 * u, 560 * u);
+      const on = Math.floor(r() * 3);
+      [s.f.e1, s.f.e2, s.f.e3].forEach((e, i) => {
+        const y = 1290 * u + i * 160 * u, [k, ...v] = String(e).split('·');
+        drawPanel(ctx, PANEL.preset({ w: 170 * u, h: 92 * u, n: String(i + 1), on: i === on }), 80 * u, y, 1, '#000', 3 * u);
+        mono(ctx, k.trim(), 290 * u, y + 40 * u, 20 * u, s.key === 'neutro' ? C.c70 : K.bg);
+        mono(ctx, v.join('·').trim(), 290 * u, y + 82 * u, 38 * u, '#000', { tr: .06 });
+      });
+      mono(ctx, 'inscrições em gelohub.com.br', W / 2, H - 60 * u, 22 * u, '#000', { align: 'center' });
+    },
+  },
+  {
+    id: 'credencial', name: 'Credencial de produção', W: 1500, H: 1050, keys: ['azul', 'vermelho', 'neutro'], arm: false, wide: true, parts: [[0, 0, 700, 1050], [800, 0, 700, 1050]],
+    note: 'kit painel · a função acende o preset · frente e verso',
+    fields: { evento: 'Mostra de processos 2027', nome: 'Nome Sobrenome', funcao: 'produção' },
+    draw(ctx, W, H, s, r) {
+      const K = KEY[s.key], [[ax, , aw], [bx, , bw]] = this.parts, roles = ['produção', 'artista', 'imprensa', 'equipe'];
+      fill(ctx, '#fff', 0, 0, W, H);
+      ctx.save(); ctx.beginPath(); ctx.rect(ax, 0, aw, H); ctx.clip();
+      if (s.key === 'neutro') alpha(ctx, ax, 0, aw, H, aw / 64); else fill(ctx, K.bg, ax, 0, aw, H);
+      const fg = s.key === 'neutro' ? '#000' : '#fff';
+      ctx.fillStyle = s.key === 'neutro' ? '#000' : '#fff'; ctx.beginPath(); ctx.roundRect(ax + aw / 2 - 70, 40, 140, 26, 13); ctx.fill();
+      logo(ctx, { version: s.key === 'vermelho' ? 'lava' : s.key === 'azul' ? 'branco' : 'preto', dark: K.dark, euler: angle(r, ['oficial', 'ascendente', 'tres4'], 1.3), cx: ax + aw * (.5 + jit(r, .1)), cy: 330, width: aw * (1.2 + r() * .35) });
+      mono(ctx, s.f.evento, ax + 44, 600, 18, fg);
+      title(ctx, s.f.nome, ax + 44, 680, aw - 88, 58, fg, { weight: 700 });
+      const fn = String(s.f.funcao).trim().toLowerCase(), pw = (aw - 88 - 3 * 14) / 4;
+      roles.forEach((ro, i) => drawPanel(ctx, PANEL.preset({ w: pw, h: pw * .55, n: String(i + 1), on: ro === fn, label: ro }), ax + 44 + i * (pw + 14), 820, 1, fg, 2.6));
+      drawPanel(ctx, PANEL.display({ w: aw - 88, h: 64, label: 'acesso', text: fn || '—' }), ax + 44, 960, 1, fg, 2.6);
+      ctx.restore();
+      ctx.strokeStyle = C.calpha; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, 1, bw - 2, H - 2);
+      fill(ctx, '#000', bx + bw / 2 - 70, 40, 140, 26);
+      mono(ctx, 'credencial', bx + 44, 150, 18, C.c70);
+      title(ctx, s.f.evento, bx + 44, 230, bw - 88, 52, '#000', { weight: 700 });
+      ['uso pessoal e intransferível', 'apresente na entrada', 'em caso de perda, procure a produção'].forEach((t, i) => mono(ctx, t, bx + 44, 560 + i * 50, 16, '#000', { tr: .1 }));
+      drawPanel(ctx, PANEL.track({ w: bw - 88 - 250, h: 50, text: 'gelohub.com.br' }), bx + 44, 935, 1, '#000', 2.4);
+      const sp = logoSprite('preto', false, E.frontal, 200);
+      ctx.drawImage(sp.img, bx + bw - 30 - sp.W, 960 - sp.H / 2);
     },
   },
   {
@@ -296,7 +327,7 @@ const TPLS = [
   },
   {
     id: 'cartaz', name: 'Cartaz A3', W: 1240, H: 1754, keys: ['azul', 'vermelho', 'neutro'], arm: true,
-    fields: { titulo: 'Back to GELO', data: '12.04', hora: '16h', local: 'Centro · SP', entrada: 'gratuita' },
+    fields: { titulo: 'Mostra de processos', data: '17.05', hora: '16h', local: 'Centro · SP', entrada: 'gratuita' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080, fg = K.fg;
       fill(ctx, K.bg, 0, 0, W, H);
@@ -385,7 +416,7 @@ const TPLS = [
 // ---------- interface ----------
 const host = document.getElementById('tpls');
 const LABEL = { azul: 'azul', vermelho: 'vermelho', neutro: 'neutras', serie: 'azul · vermelho · alpha' };
-const FIELD = { faixa: 'faixa', presets: 'presets (vírgula)', d1: 'data 1', d2: 'data 2', d3: 'data 3', d4: 'data 4', vol: 'volume', titulo: 'título', info: 'info', sub: 'subtítulo', data: 'data', hora: 'hora', local: 'local', entrada: 'entrada', destaques: 'destaques (vírgula)', num: 'nº', nome: 'nome', cargo: 'cargo', email: 'e-mail', tel: 'telefone', texto: 'texto' };
+const FIELD = { projeto: 'projeto', linhas: 'créditos (função: nome, um por linha)', e1: 'etapa 1', e2: 'etapa 2', e3: 'etapa 3', evento: 'evento', funcao: 'função (produção, artista, imprensa, equipe)', d1: 'data 1', d2: 'data 2', d3: 'data 3', d4: 'data 4', vol: 'volume', titulo: 'título', info: 'info', sub: 'subtítulo', data: 'data', hora: 'hora', local: 'local', entrada: 'entrada', destaques: 'destaques (vírgula)', num: 'nº', nome: 'nome', cargo: 'cargo', email: 'e-mail', tel: 'telefone', texto: 'texto' };
 const cards = TPLS.map((T, i) => {
   const st = { key: T.keys[0], arm: false, seed: 1000 + i * 77, f: { ...T.fields } };
   const el = document.createElement('article');
@@ -396,7 +427,7 @@ const cards = TPLS.map((T, i) => {
     <div class="tpl-ctl">
       <div class="chips keys">${T.keys.map(k => `<button data-k="${k}" class="${k === st.key ? 'on' : ''}">${LABEL[k]}</button>`).join('')}</div>
       ${T.arm ? '<div class="chips"><button data-arm class="armb">+ braço</button></div>' : ''}
-      <div class="tpl-f">${Object.keys(T.fields).map(k => `<label class="mono">${FIELD[k] || k}${k === 'texto' ? `<textarea data-f="${k}" rows="3"></textarea>` : `<input data-f="${k}">`}</label>`).join('')}</div>
+      <div class="tpl-f">${Object.keys(T.fields).map(k => `<label class="mono">${FIELD[k] || k}${k === 'texto' || k === 'linhas' ? `<textarea data-f="${k}" rows="3"></textarea>` : `<input data-f="${k}">`}</label>`).join('')}</div>
       <div class="tpl-b"><button class="btn" data-remix>remixar</button><button class="btn ghost" data-exp>baixar PNG</button></div>
       ${T.note ? `<p class="mono small dim">${T.note}</p>` : ''}
     </div>`;
