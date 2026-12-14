@@ -187,27 +187,29 @@ function makeView(canvas, opt) {
 // Cada pose existe em cinza e em branco (img/braco-{cinza|branco}-N.webp).
 const ARMS = {
   // hand: largura da mão em fração da largura da imagem (é a mão que define o tamanho do asset)
-  1: { name: 'oferecer', from: 'baixo', tail: [0.12, 0.97], grip: [0.78, 0.30], hand: .45 },
-  2: { name: 'descer',   from: 'cima',  tail: [0.17, 0.00], grip: [0.62, 0.95], hand: .68 },
-  3: { name: 'espiral',  from: 'baixo', at: 'pinca', tail: [0.05, 0.98], grip: [0.62, 0.24], hand: .55 },
-  4: { name: 'laço',     from: 'baixo', at: 'pinca', tail: [0.06, 0.99], grip: [0.66, 0.24], hand: .62 },
-  5: { name: 'onda',     from: 'baixo', tail: [0.92, 0.98], grip: [0.68, 0.30], hand: .45 },
+  1: { name: 'oferecer', from: 'baixo', tail: [0.12, 0.97], grip: [0.78, 0.30], hand: .45, branco: { tail: [0.10, 0.98], grip: [0.78, 0.25] } },
+  2: { name: 'descer',   from: 'cima',  tail: [0.17, 0.00], grip: [0.62, 0.95], hand: .68, branco: { tail: [0.14, 0.00], grip: [0.62, 0.97], hand: .7 } },
+  3: { name: 'espiral',  from: 'baixo', at: 'pinca', tail: [0.05, 0.98], grip: [0.80, 0.28], hand: .55, branco: { tail: [0.05, 0.99], grip: [0.78, 0.25] } },
+  4: { name: 'laço',     from: 'baixo', at: 'pinca', tail: [0.06, 0.99], grip: [0.74, 0.28], hand: .62 },
+  5: { name: 'onda',     from: 'baixo', tail: [0.92, 0.98], grip: [0.68, 0.30], hand: .45, branco: { tail: [0.32, 0.97], grip: [0.72, 0.36] } },
   6: { name: 'estender', from: 'lado',  tail: [0.98, 0.30], grip: [0.08, 0.45], hand: .30 },
 };
 const ARM_POSES = { baixo: [1, 3, 4, 5], cima: [2], lado: [6] };
 // onde a mão encosta no objeto, conforme de onde o braço vem
 // a mão segura ou quase encosta: palma rente à base, dedos rente ao topo, pinça no canto do O
-const GRIP_AT = { baixo: [600, -240, 150], cima: [470, 200, 110], lado: [835, -10, 120], pinca: [760, -185, 150] };
+const GRIP_AT = { baixo: [600, -240, 150], cima: [470, 200, 110], lado: [835, -10, 120], pinca: [790, -95, 150] }; // pinca: o C dos dedos belisca a borda direita do O
 const armImgs = {};
 for (const n of Object.keys(ARMS)) for (const f of ['cinza', 'branco']) {
   const im = new Image(); im.src = `img/braco-${f}-${n}.webp`; armImgs[`${f}-${n}`] = im;
 }
-const armRatio = n => { const im = armImgs[`cinza-${n}`]; return im.naturalWidth ? im.naturalHeight / im.naturalWidth : 0.7; };
+// os renders brancos não têm exatamente o mesmo enquadramento dos cinza: cada cor tem a sua medida
+const armRatio = (n, fin = 'cinza') => { const im = armImgs[`${fin}-${n}`]; return im && im.naturalWidth ? im.naturalHeight / im.naturalWidth : 0.7; };
+const armGeo = (n, fin = 'cinza') => ({ ...ARMS[n], ...(fin === 'branco' ? ARMS[n].branco : null) });
 
 // Acha escala e giro que levam a mão até o alvo e jogam a ponta do braço para fora do quadro.
 // handPx = largura da mão na tela. A escala só cresce um pouco além disso: a mão nunca fica gigante.
-function armFit(n, gx, gy, W, H, handPx, r0 = 0) {
-  const a = ARMS[n], k = armRatio(n), s0 = handPx / a.hand, sMax = s0 * 1.45;
+function armFit(n, gx, gy, W, H, handPx, r0 = 0, fin = 'cinza') {
+  const a = armGeo(n, fin), k = armRatio(n, fin), s0 = handPx / a.hand, sMax = s0 * 1.45;
   const ty = a.tail[1] * k, gyI = a.grip[1] * k, dX = a.tail[0] - a.grip[0], dY = ty - gyI;
   const P = { baixo: [-.25, 1], cima: [.1, -1], lado: [1, .15] }[a.from], pl = Math.hypot(...P);
   let best = null;
@@ -236,13 +238,13 @@ function makeArm(img, view) {
     const show = a.on && a.want && view.legible();
     a.p += ((show ? 1 : 0) - a.p) * Math.min(1, dt * (show ? 1.8 : 5));
     if (a.p < 0.005) { img.style.opacity = 0; return; }
-    const A = ARMS[a.pose], k = armRatio(a.pose);
+    const A = armGeo(a.pose, a.finish), k = armRatio(a.pose, a.finish);
     const left = view.project(-794, -167.5, 145), right = view.project(794, -167.5, 145);
     const lw = Math.hypot(right.x - left.x, right.y - left.y);
     const g = view.project(...GRIP_AT[A.at || A.from]);
-    const raw = armFit(a.pose, g.x, g.y, view.w, view.h, lw * .34, Math.atan2(right.y - left.y, right.x - left.x));
+    const raw = armFit(a.pose, g.x, g.y, view.w, view.h, lw * .34, Math.atan2(right.y - left.y, right.x - left.x), a.finish);
     // suaviza escala e giro para o braço não pular entre soluções enquanto o logo se move
-    if (a.fs == null || a.lastPose !== a.pose) { a.fs = raw.s; a.fr = raw.r; a.lastPose = a.pose; }
+    if (a.fs == null || a.lastPose !== a.pose + a.finish) { a.fs = raw.s; a.fr = raw.r; a.lastPose = a.pose + a.finish; }
     const kf = Math.min(1, dt * 9); a.fs += (raw.s - a.fs) * kf;
     let dr = raw.r - a.fr; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); a.fr += dr * kf;
     const c = Math.cos(a.fr), sn = Math.sin(a.fr), tX = A.tail[0] - A.grip[0], tY = (A.tail[1] - A.grip[1]) * k;
@@ -259,7 +261,7 @@ function makeArm(img, view) {
 // mesma regra, desenhada num canvas 2D (templates)
 function drawArm(ctx, n, finish, gx, gy, W, H, handPx, r0 = 0) {
   const im = armImgs[`${finish}-${n}`]; if (!im || !im.naturalWidth) return;
-  const A = ARMS[n], k = armRatio(n), fit = armFit(n, gx, gy, W, H, handPx, r0);
+  const A = armGeo(n, finish), k = armRatio(n, finish), fit = armFit(n, gx, gy, W, H, handPx, r0, finish);
   ctx.save(); ctx.translate(gx, gy); ctx.rotate(fit.r);
   ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = handPx * .1; ctx.shadowOffsetY = handPx * .07;
   ctx.drawImage(im, -A.grip[0] * fit.s, -A.grip[1] * k * fit.s, fit.s, fit.s * k);
@@ -523,7 +525,7 @@ let poseBg = 'nevoa', poseCor = 'auto';
 async function drawPoses() {
   await Promise.all(Object.values(armImgs).map(im => im.decode().catch(() => {})));
   const host = $('#poses'), S = 640;
-  if (!host.children.length) host.innerHTML = Object.entries(ARMS).map(([n, a]) => `<figure><canvas width="${S}" height="${S}" data-n="${n}" aria-label="Braço ${a.name}, vem ${a.from === 'lado' ? 'do lado' : 'de ' + a.from}"></canvas><figcaption class="mono">0${n} · ${a.name} · ${a.from === 'lado' ? 'do lado' : 'de ' + a.from}</figcaption></figure>`).join('');
+  if (!host.children.length) host.innerHTML = Object.entries(ARMS).map(([n, a]) => `<figure><canvas width="${S}" height="${S}" data-n="${n}" aria-label="Braço ${a.name}, vem ${a.from === 'lado' ? 'do lado' : 'de ' + a.from}"></canvas><figcaption class="mono"><span>0${n} · ${a.name} · ${a.from === 'lado' ? 'do lado' : 'de ' + a.from}</span><span class="pose-dl"><button data-dl="${n}" data-fin="cinza">png cinza ↓</button><button data-dl="${n}" data-fin="branco">png branco ↓</button></span></figcaption></figure>`).join('');
   const dark = poseBg !== 'nevoa', fin = poseCor === 'auto' ? (dark ? 'branco' : 'cinza') : poseCor;
   const eul = { baixo: [0.32, -0.42, 0.06], cima: [0.36, -0.38, 0.04], lado: [0.28, -0.5, 0.05] };
   for (const cv of host.querySelectorAll('canvas')) {
@@ -537,7 +539,17 @@ async function drawPoses() {
     drawArm(ctx, n, fin, gx + ox, gy + oy, S, S, S * .56 * .34, sp.baseline);
   }
 }
-$('#pose-bg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pb) { poseBg = b.dataset.pb; $$('#pose-bg [data-pb]').forEach(x => x.classList.toggle('on', x === b)); } else { poseCor = b.dataset.pc; $$('#pose-bg [data-pc]').forEach(x => x.classList.toggle('on', x === b)); } drawPoses(); });
+// baixar só a mão e o braço, em PNG transparente no tamanho original
+function armPNG(n, fin) {
+  const im = armImgs[`${fin}-${n}`]; if (!im || !im.naturalWidth) return;
+  const c = Object.assign(document.createElement('canvas'), { width: im.naturalWidth, height: im.naturalHeight });
+  c.getContext('2d').drawImage(im, 0, 0);
+  c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `gelo-braco-0${n}-${ARMS[n].name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')}-${fin}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }, 'image/png');
+}
+$('#poses').addEventListener('click', e => { const b = e.target.closest('[data-dl]'); if (b) armPNG(+b.dataset.dl, b.dataset.fin); });
+$('#pose-bg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if ('dlall' in b.dataset) { let i = 0; for (const n of Object.keys(ARMS)) for (const f of ['cinza', 'branco']) setTimeout(() => armPNG(+n, f), 250 * i++); toast('baixando 12 PNG'); return; }
+  if (b.dataset.pb) { poseBg = b.dataset.pb; $$('#pose-bg [data-pb]').forEach(x => x.classList.toggle('on', x === b)); } else { poseCor = b.dataset.pc; $$('#pose-bg [data-pc]').forEach(x => x.classList.toggle('on', x === b)); } drawPoses(); });
 document.fonts.ready.then(drawPoses);
 
 // barra: cor sobre capítulos de cor + capítulo atual
