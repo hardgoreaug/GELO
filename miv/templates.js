@@ -73,6 +73,16 @@ function lava(ctx, x, y, w, h, r) {
   const sw = w / s, sh = h / s, sx = r() * (LAVA.width - sw), sy = r() * (LAVA.height - sh);
   ctx.drawImage(LAVA, Math.max(0, sx), Math.max(0, sy), sw, sh, x, y, w, h);
 }
+// formas do kit atrás do logo, em contorno, na cor do logo
+function shapeLayer(ctx, kind, cx, cy, width, fg, cw) {
+  const sw = 2.6 * cw / 1080;
+  const at = (sh, dx = 0, dy = 0) => drawPanel(ctx, sh, cx - sh.w / 2 + dx, cy - sh.h / 2 + dy, 1, fg, sw);
+  if (kind === 'barras') at(PANEL.eq({ w: width * 1.1, h: width * .5, bars: 18, segs: 10, seed: 3 }));
+  if (kind === 'circulo') at(PANEL.knob({ d: width * .78, angle: -30 }));
+  if (kind === 'botao') { const w = width * 1.08, h = w * .5, p = PANEL.preset({ w, h }).ops[0].p; ctx.save(); ctx.translate(cx - w / 2, cy - h / 2); ctx.strokeStyle = fg; ctx.lineWidth = sw * 1.4; ctx.lineJoin = 'round'; ctx.stroke(new Path2D(p)); ctx.restore(); }
+  if (kind === 'moldura') at(PANEL.faceplate({ w: width * 1.3, h: width * .42 }));
+  if (kind === 'onda') at(PANEL.wave({ w: width * 1.3, h: width * .32, cycles: 3 }));
+}
 // ajuste feito à mão na peça (girar, mover, tamanho): vale para todos os logos da peça
 let CUR = null;
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -83,10 +93,21 @@ function logo(ctx, { version, dark, euler, cx, cy, width }) {
     euler = [_e.x, _e.y, _e.z];
     const cw = ctx.canvas.width; cx += A.dx * cw; cy += A.dy * cw; width *= A.s;
   }
+  // camadas de assets: só no logo principal da peça (o primeiro desenhado)
+  const main = CUR && !CUR._done; if (CUR) CUR._done = true;
+  const fg = dark ? '#fff' : '#000', cw = ctx.canvas.width;
+  if (main && CUR.lava && CUR.key !== 'azul') lava(ctx, 0, cy - width * .2, cw, width * .4, rng(CUR.seed + 11));
+  if (main && CUR.shape !== 'off') shapeLayer(ctx, CUR.shape, cx, cy, width, fg, cw);
   const sp = logoSprite(version, dark, euler, width);
   const ox = cx - sp.W / 2, oy = cy - sp.H / 2;
   ctx.drawImage(sp.img, ox, oy);
   const grips = {}; for (const [k, [gx, gy]] of Object.entries(sp.grips)) grips[k] = [gx + ox, gy + oy];
+  if (main && CUR.armFrom !== 'off') {
+    const pose = pick(rng(CUR.seed + 5), { baixo: [1, 3], cima: [2, 6], lado: [7] }[CUR.armFrom]);
+    const [gx, gy] = grips[CUR.armFrom];
+    // o braço tem tamanho próprio: não cresce junto com um logo gigante
+    drawArm(ctx, pose, dark ? 'branco' : 'cinza', gx, gy, cw, ctx.canvas.height, Math.min(width, cw * .62) * .85, sp.baseline);
+  }
   return { grips, baseline: sp.baseline, width };
 }
 // braço: sempre vem de fora do quadro (a regra está em drawArm)
@@ -109,14 +130,13 @@ const finish = K => K.dark ? 'branco' : 'cinza';
 // ---------- peças ----------
 const TPLS = [
   {
-    id: 'post-anuncio', name: 'Post 4:5 · anúncio', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'], arm: true,
+    id: 'post-anuncio', name: 'Post 4:5 · anúncio', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'],
     fields: { titulo: 'Nova temporada de projetos.', info: 'jan 2027' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080;
       if (s.key === 'neutro') alpha(ctx, 0, 0, W, H, W / 64); else fill(ctx, K.bg, 0, 0, W, H);
       const fg = s.key === 'neutro' ? '#000' : K.fg;
       const L = logo(ctx, { version: ver(K), dark: K.dark, euler: angle(r, ['ascendente', 'oficial', 'tres4']), cx: W * (.5 + (s.arm ? 0 : jit(r, .1))), cy: H * (.42 + jit(r, .04)), width: s.arm ? W * .78 : W * (1.2 + r() * .35) });
-      if (s.arm) arm(ctx, L, 'baixo', pick(r, [1, 5, 3]), finish(K), W, H);
       mono(ctx, 'GELO', 48 * u, 74 * u, 22 * u, fg, { weight: 600 });
       mono(ctx, 'anúncio · 001', W - 48 * u, 74 * u, 22 * u, fg, { align: 'right' });
       fill(ctx, fg, 48 * u, 96 * u, W - 96 * u, 2 * u);
@@ -127,7 +147,7 @@ const TPLS = [
     },
   },
   {
-    id: 'post-calor', name: 'Post 4:5 · calor', W: 1080, H: 1350, keys: ['vermelho'], arm: false, note: 'lava só com o vermelho',
+    id: 'post-calor', name: 'Post 4:5 · calor', W: 1080, H: 1350, keys: ['vermelho'], note: 'lava só com o vermelho',
     fields: { titulo: 'Todo mundo quer gelo.', sub: 'mas poucos enchem a forminha' },
     draw(ctx, W, H, s, r) {
       const u = W / 1080, cut = H * (.5 + jit(r, .06));
@@ -141,7 +161,7 @@ const TPLS = [
     },
   },
   {
-    id: 'post-mascara', name: 'Post 4:5 · máscara de lava', W: 1080, H: 1350, keys: ['vermelho', 'neutro'], arm: false, note: 'a lava corre dentro do objeto · nunca com o azul',
+    id: 'post-mascara', name: 'Post 4:5 · máscara de lava', W: 1080, H: 1350, keys: ['vermelho', 'neutro'], note: 'a lava corre dentro do objeto · nunca com o azul',
     fields: { titulo: 'Gelo por fora.', info: 'brasa por dentro' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080, fg = K.fg;
@@ -154,7 +174,7 @@ const TPLS = [
     },
   },
   {
-    id: 'story-evento', name: 'Story 9:16 · evento', W: 1080, H: 1920, keys: ['azul', 'vermelho', 'neutro'], arm: true,
+    id: 'story-evento', name: 'Story 9:16 · evento', W: 1080, H: 1920, keys: ['azul', 'vermelho', 'neutro'],
     fields: { titulo: 'Noite de abertura', data: '21.03.27', hora: '20h', local: 'São Paulo · SP' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080, blockC = s.key === 'neutro' ? '#000' : K.bg;
@@ -164,7 +184,6 @@ const TPLS = [
       mono(ctx, 'GELO apresenta', 56 * u, 110 * u, 24 * u, '#fff', { weight: 600 });
       title(ctx, s.f.titulo, 56 * u, bh - 64 * u, W - 112 * u, 124 * u, '#fff', { anchor: 'bottom' });
       const L = logo(ctx, { version: 'preto', dark: false, euler: angle(r, ['oficial', 'ascendente']), cx: W * .5, cy: bh + (330 + jit(r, 40)) * u, width: W * (s.arm ? .74 : .9) });
-      if (s.arm) arm(ctx, L, 'lado', pick(r, [7, 4]), 'cinza', W, H);
       const y0 = H - 700 * u;
       ctx.fillStyle = '#fff'; ctx.fillRect(48 * u, y0 - 30 * u, W - 96 * u, 600 * u);
       drawPanel(ctx, PANEL.display({ w: W - 144 * u, h: 96 * u, label: '', text: 'programação' }), 72 * u, y0, 1, '#000', 2.5 * u);
@@ -178,7 +197,7 @@ const TPLS = [
     },
   },
   {
-    id: 'post-agenda', name: 'Post 4:5 · agenda', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'], arm: false, note: 'kit painel · cada data é um preset',
+    id: 'post-agenda', name: 'Post 4:5 · agenda', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'], note: 'kit painel · cada data é um preset',
     fields: { titulo: 'agenda', d1: '12.04 · Abertura da temporada', d2: '21.04 · Leitura pública', d3: '03.05 · Sessão de cinema', d4: '17.05 · Mostra de processos' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080;
@@ -199,7 +218,7 @@ const TPLS = [
     },
   },
   {
-    id: 'lower-third', name: 'Vídeo · lower third 16:9', W: 1920, H: 1080, keys: ['azul', 'vermelho', 'neutro'], arm: false, wide: true, transparent: true,
+    id: 'lower-third', name: 'Vídeo · lower third 16:9', W: 1920, H: 1080, keys: ['azul', 'vermelho', 'neutro'], wide: true, transparent: true,
     note: 'kit painel · o PNG sai com fundo transparente, pronto para o vídeo',
     fields: { nome: 'Nome Sobrenome', cargo: 'direção criativa · GELO' },
     draw(ctx, W, H, s, r) {
@@ -218,7 +237,7 @@ const TPLS = [
     },
   },
   {
-    id: 'ficha', name: 'Post 4:5 · ficha técnica', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'], arm: false, note: 'kit painel · créditos de projeto',
+    id: 'ficha', name: 'Post 4:5 · ficha técnica', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'], note: 'kit painel · créditos de projeto',
     fields: { projeto: 'Mostra de processos', linhas: 'realização: GELO\ndireção artística: Nome Sobrenome\nprodução executiva: Nome Sobrenome\ncuradoria: Nome Sobrenome\nidentidade visual: Nome Sobrenome\nano: 2027' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080;
@@ -239,7 +258,7 @@ const TPLS = [
     },
   },
   {
-    id: 'convocatoria', name: 'Story 9:16 · convocatória', W: 1080, H: 1920, keys: ['azul', 'vermelho', 'neutro'], arm: false, note: 'kit painel · cada etapa é um preset',
+    id: 'convocatoria', name: 'Story 9:16 · convocatória', W: 1080, H: 1920, keys: ['azul', 'vermelho', 'neutro'], note: 'kit painel · cada etapa é um preset',
     fields: { titulo: 'Convocatória aberta', sub: 'residência artística 2027', e1: 'inscrições · até 30.04', e2: 'seleção · 15.05', e3: 'resultado · 30.05' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080, acc = s.key === 'neutro' ? '#000' : K.bg;
@@ -262,7 +281,7 @@ const TPLS = [
     },
   },
   {
-    id: 'credencial', name: 'Credencial de produção', W: 1500, H: 1050, keys: ['azul', 'vermelho', 'neutro'], arm: false, wide: true, parts: [[0, 0, 700, 1050], [800, 0, 700, 1050]],
+    id: 'credencial', name: 'Credencial de produção', W: 1500, H: 1050, keys: ['azul', 'vermelho', 'neutro'], wide: true, parts: [[0, 0, 700, 1050], [800, 0, 700, 1050]],
     note: 'kit painel · a função acende o preset · frente e verso',
     fields: { evento: 'Mostra de processos 2027', nome: 'Nome Sobrenome', funcao: 'produção' },
     draw(ctx, W, H, s, r) {
@@ -289,7 +308,7 @@ const TPLS = [
     },
   },
   {
-    id: 'serie', name: 'Série de posts 1:1 · ×3', W: 3320, H: 1080, keys: ['serie'], arm: false, wide: true, parts: [[0, 0, 1080, 1080], [1120, 0, 1080, 1080], [2240, 0, 1080, 1080]],
+    id: 'serie', name: 'Série de posts 1:1 · ×3', W: 3320, H: 1080, keys: ['serie'], wide: true, parts: [[0, 0, 1080, 1080], [1120, 0, 1080, 1080], [2240, 0, 1080, 1080]],
     note: 'numa série, as cores podem se alternar; cada post tem uma só',
     fields: { titulo: 'Desde 2022.', info: 'arte · audiovisual · cultura' },
     draw(ctx, W, H, s, r) {
@@ -311,7 +330,7 @@ const TPLS = [
     },
   },
   {
-    id: 'perfil', name: 'Avatar + capas de destaque', W: 1800, H: 600, keys: ['azul', 'vermelho', 'neutro'], arm: false, wide: true,
+    id: 'perfil', name: 'Avatar + capas de destaque', W: 1800, H: 600, keys: ['azul', 'vermelho', 'neutro'], wide: true,
     fields: { destaques: 'projetos, agenda, bastidores, contato' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key];
@@ -332,13 +351,12 @@ const TPLS = [
     },
   },
   {
-    id: 'cartaz', name: 'Cartaz A3', W: 1240, H: 1754, keys: ['azul', 'vermelho', 'neutro'], arm: true,
+    id: 'cartaz', name: 'Cartaz A3', W: 1240, H: 1754, keys: ['azul', 'vermelho', 'neutro'],
     fields: { titulo: 'Mostra de processos', data: '17.05', hora: '16h', local: 'Centro · SP', entrada: 'gratuita' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080, fg = K.fg;
       fill(ctx, K.bg, 0, 0, W, H);
       const L = logo(ctx, { version: K.dark ? 'branco' : 'contorno', dark: K.dark, euler: angle(r, ['tres4', 'ascendente', 'oficial'], 1.8), cx: W * (.5 + jit(r, .1)), cy: H * (.47 + jit(r, .05)), width: s.arm ? W * .8 : W * (1.3 + r() * .4) });
-      if (s.arm) arm(ctx, L, 'cima', pick(r, [2, 6]), finish(K), W, H);
       title(ctx, s.f.titulo, 48 * u, 170 * u, W - 96 * u, 150 * u, fg);
       const gy = H - 330 * u, cw = (W - 96 * u) / 2;
       [['data', s.f.data], ['hora', s.f.hora], ['local', s.f.local], ['entrada', s.f.entrada]].forEach(([k, v], i) => {
@@ -352,14 +370,13 @@ const TPLS = [
     },
   },
   {
-    id: 'site', name: 'Site · topo da home 16:9', W: 1920, H: 1080, keys: ['azul', 'vermelho', 'neutro'], arm: true, wide: true,
+    id: 'site', name: 'Site · topo da home 16:9', W: 1920, H: 1080, keys: ['azul', 'vermelho', 'neutro'], wide: true,
     fields: { titulo: 'Produtora criativa brasileira.' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1920;
       if (s.key === 'neutro') alpha(ctx, 0, 0, W, H, W / 64); else fill(ctx, K.bg, 0, 0, W, H);
       const fg = s.key === 'neutro' ? '#000' : '#fff';
       const L = logo(ctx, { version: s.key === 'vermelho' ? 'lava' : ver(K), dark: K.dark, euler: angle(r, ['oficial', 'ascendente']), cx: W * (.5 + jit(r, .05)), cy: H * .47, width: W * (s.arm ? .46 : .58) });
-      if (s.arm) { const from = pick(r, ['lado', 'baixo']); arm(ctx, L, from, pick(r, from === 'lado' ? [7, 4] : [1, 5]), finish(K), W, H); }
       ctx.font = `700 34px ${SANS}`; ctx.fillStyle = fg; ctx.fillText('GELO', 64 * u, 82 * u);
       ['projetos', 'sobre', 'agenda', 'contato'].forEach((t, i) => mono(ctx, t, W - 64 * u - (3 - i) * 190 * u, 80 * u, 20 * u, fg, { align: 'right' }));
       title(ctx, s.f.titulo, 64 * u, H - 64 * u, W * .45, 64 * u, fg, { anchor: 'bottom', weight: 700 });
@@ -367,7 +384,7 @@ const TPLS = [
     },
   },
   {
-    id: 'slide', name: 'Apresentação · slide 16:9', W: 1920, H: 1080, keys: ['azul', 'vermelho', 'neutro'], arm: false, wide: true,
+    id: 'slide', name: 'Apresentação · slide 16:9', W: 1920, H: 1080, keys: ['azul', 'vermelho', 'neutro'], wide: true,
     fields: { num: '03', titulo: 'Da tipografia ao objeto.', info: 'O logo não é escrito, é construído: as letras viraram blocos.' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1920, px = W * (.56 + jit(r, .04));
@@ -384,7 +401,7 @@ const TPLS = [
     },
   },
   {
-    id: 'cartao', name: 'Cartão de visita · frente e verso', W: 2160, H: 600, keys: ['azul', 'vermelho', 'neutro'], arm: false, wide: true, parts: [[0, 0, 1050, 600], [1110, 0, 1050, 600]],
+    id: 'cartao', name: 'Cartão de visita · frente e verso', W: 2160, H: 600, keys: ['azul', 'vermelho', 'neutro'], wide: true, parts: [[0, 0, 1050, 600], [1110, 0, 1050, 600]],
     fields: { nome: 'Nome Sobrenome', cargo: 'direção criativa', email: 'nome@gelohub.com.br', tel: '+55 11 90000 0000' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], [[ax, , aw], [bx, , bw]] = this.parts;
@@ -403,7 +420,7 @@ const TPLS = [
     },
   },
   {
-    id: 'folder', name: 'Folder A5', W: 1240, H: 1748, keys: ['vermelho', 'neutro', 'azul'], arm: false, note: 'no azul, a faixa de lava vira gelo (alpha)',
+    id: 'folder', name: 'Folder A5', W: 1240, H: 1748, keys: ['vermelho', 'neutro', 'azul'], note: 'no azul, a faixa de lava vira gelo (alpha)',
     fields: { texto: 'Somos a GELO, um hub de produção criativa autenticamente brasileiro que, desde 2022, conecta, cria, produz e dirige criativos e criações para desenvolver e realizar projetos artísticos, audiovisuais e culturais. Atuamos entre a concepção e a execução, reunindo pesquisas, repertórios, linguagens e profissionais para viabilizar novas experiências coletivas.' },
     draw(ctx, W, H, s, r) {
       const u = W / 1080;
@@ -424,7 +441,7 @@ const host = document.getElementById('tpls');
 const LABEL = { azul: 'azul', vermelho: 'vermelho', neutro: 'neutras', serie: 'azul · vermelho · alpha' };
 const FIELD = { projeto: 'projeto', linhas: 'créditos (função: nome, um por linha)', e1: 'etapa 1', e2: 'etapa 2', e3: 'etapa 3', evento: 'evento', funcao: 'função (produção, artista, imprensa, equipe)', d1: 'data 1', d2: 'data 2', d3: 'data 3', d4: 'data 4', vol: 'volume', titulo: 'título', info: 'info', sub: 'subtítulo', data: 'data', hora: 'hora', local: 'local', entrada: 'entrada', destaques: 'destaques (vírgula)', num: 'nº', nome: 'nome', cargo: 'cargo', email: 'e-mail', tel: 'telefone', texto: 'texto' };
 const cards = TPLS.map((T, i) => {
-  const st = { key: T.keys[0], arm: false, seed: 1000 + i * 77, f: { ...T.fields }, L: { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }, mode: 'girar' };
+  const st = { key: T.keys[0], armFrom: 'off', shape: 'off', lava: false, seed: 1000 + i * 77, f: { ...T.fields }, L: { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }, mode: 'girar' };
   const el = document.createElement('article');
   el.className = 'tpl' + (T.wide ? ' wide' : '');
   el.innerHTML = `
@@ -432,7 +449,10 @@ const cards = TPLS.map((T, i) => {
     <div class="tpl-cv"><canvas width="${T.W}" height="${T.H}" aria-label="${T.name}"></canvas></div>
     <div class="tpl-ctl">
       <div class="chips keys">${T.keys.map(k => `<button data-k="${k}" class="${k === st.key ? 'on' : ''}">${LABEL[k]}</button>`).join('')}</div>
-      ${T.arm ? '<div class="chips"><button data-arm class="armb">+ braço</button></div>' : ''}
+      <div class="tpl-as"><span class="mono">assets</span>
+        <label class="mono">braço <select data-as="armFrom"><option value="off">sem</option><option value="baixo">de baixo</option><option value="cima">de cima</option><option value="lado">do lado</option></select></label>
+        <label class="mono">forma <select data-as="shape"><option value="off">sem</option><option value="barras">barras</option><option value="circulo">círculo</option><option value="botao">botão</option><option value="moldura">moldura</option><option value="onda">onda</option></select></label>
+        <button class="lvb" data-lava>+ lava</button></div>
       <div class="tpl-f">${Object.keys(T.fields).map(k => `<label class="mono">${FIELD[k] || k}${k === 'texto' || k === 'linhas' ? `<textarea data-f="${k}" rows="3"></textarea>` : `<input data-f="${k}">`}</label>`).join('')}</div>
       <div class="tpl-mv"><span class="mono">logo · arraste na peça</span><div class="chips"><button data-mv="girar" class="on">girar</button><button data-mv="mover">mover</button><button data-zero>zerar</button></div><label class="mono">tamanho <input type="range" min="40" max="220" value="100" data-size aria-label="Tamanho do logo"></label></div>
       <div class="tpl-b"><button class="btn" data-remix>remixar</button><button class="btn ghost" data-exp>baixar PNG</button></div>
@@ -440,14 +460,17 @@ const cards = TPLS.map((T, i) => {
     </div>`;
   host.appendChild(el);
   el.querySelectorAll('[data-f]').forEach(inp => { inp.value = st.f[inp.dataset.f]; });
+  setTimeout(() => syncLava(), 0);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   let pending = 0;
-  const draw = () => { ctx.clearRect(0, 0, T.W, T.H); CUR = st; T.draw(ctx, T.W, T.H, st, rng(st.seed)); CUR = null; };
+  const draw = () => { ctx.clearRect(0, 0, T.W, T.H); st._done = false; CUR = st; T.draw(ctx, T.W, T.H, st, rng(st.seed)); CUR = null; };
+  // lava só com vermelho ou neutras: no azul o botão desliga
+  const syncLava = () => { const b = el.querySelector('[data-lava]'), off = st.key === 'azul' || st.key === 'serie'; b.disabled = off; b.title = off ? 'a lava não divide peça com o Azul Gelo' : ''; if (off && st.lava) { st.lava = false; b.classList.remove('on'); b.textContent = '+ lava'; } };
   const later = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(draw); };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.k) { st.key = b.dataset.k; el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); later(); }
-    else if ('arm' in b.dataset) { st.arm = !st.arm; b.classList.toggle('on', st.arm); b.textContent = st.arm ? '− braço' : '+ braço'; later(); }
+    if (b.dataset.k) { st.key = b.dataset.k; el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); syncLava(); later(); }
+    else if ('lava' in b.dataset) { if (b.disabled) return; st.lava = !st.lava; b.classList.toggle('on', st.lava); b.textContent = st.lava ? '− lava' : '+ lava'; later(); }
     else if ('remix' in b.dataset) { st.seed = (Math.random() * 1e9) | 0; later(); }
     else if (b.dataset.mv) { st.mode = b.dataset.mv; el.querySelectorAll('[data-mv]').forEach(x => x.classList.toggle('on', x === b)); }
     else if ('zero' in b.dataset) { st.L = { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }; el.querySelector('[data-size]').value = 100; later(); }
@@ -455,6 +478,7 @@ const cards = TPLS.map((T, i) => {
   });
   el.addEventListener('input', e => {
     if ('size' in e.target.dataset) { st.L.s = e.target.value / 100; later(); return; }
+    const as = e.target.dataset.as; if (as) { st[as] = e.target.value; if (as === 'armFrom') st.arm = st.armFrom !== 'off'; later(); return; }
     const k = e.target.dataset.f; if (k) { st.f[k] = e.target.value; later(); }
   });
   // arrastar na peça: girar em 3D ou mover
@@ -485,7 +509,7 @@ const cards = TPLS.map((T, i) => {
 function download(c, name) { const a = document.createElement('a'); a.download = name; a.href = c.toDataURL('image/png'); a.click(); }
 function exportCard(T, cv, st) {
   const base = `gelo-${T.id}-${st.key}`;
-  if (T.transparent) { const c = Object.assign(document.createElement('canvas'), { width: T.W, height: T.H }); CUR = st; T.draw(c.getContext('2d'), T.W, T.H, { ...st, exporting: true }, rng(st.seed)); CUR = null; download(c, base + '.png'); toast('PNG transparente exportado'); return; }
+  if (T.transparent) { const c = Object.assign(document.createElement('canvas'), { width: T.W, height: T.H }); const ex = { ...st, exporting: true, _done: false }; CUR = ex; T.draw(c.getContext('2d'), T.W, T.H, ex, rng(st.seed)); CUR = null; download(c, base + '.png'); toast('PNG transparente exportado'); return; }
   if (!T.parts) download(cv, base + '.png');
   else T.parts.forEach(([x, y, w, h], i) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h); download(c, `${base}-${i + 1}.png`); });
   toast('PNG exportado');
