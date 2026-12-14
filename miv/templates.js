@@ -1,6 +1,7 @@
 // GELO · MIV — aplicações (templates experimentais)
 // Cada peça é desenhada num canvas 2D: dá para editar o texto, trocar a cor-chave,
 // ligar o braço, remixar a composição e baixar em PNG no tamanho real.
+import * as THREE from 'three';
 import { logoSprite, drawArm, armImgs, LAVA_SRC, lavaReady, loadImg, toast } from './miv.js';
 import { PANEL, drawPanel, shift } from './panel.js';
 
@@ -72,7 +73,16 @@ function lava(ctx, x, y, w, h, r) {
   const sw = w / s, sh = h / s, sx = r() * (LAVA.width - sw), sy = r() * (LAVA.height - sh);
   ctx.drawImage(LAVA, Math.max(0, sx), Math.max(0, sy), sw, sh, x, y, w, h);
 }
+// ajuste feito à mão na peça (girar, mover, tamanho): vale para todos os logos da peça
+let CUR = null;
+const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 function logo(ctx, { version, dark, euler, cx, cy, width }) {
+  const A = CUR && CUR.L;
+  if (A) {
+    _q.setFromEuler(_e.set(...euler)).premultiply(A.q); _e.setFromQuaternion(_q);
+    euler = [_e.x, _e.y, _e.z];
+    const cw = ctx.canvas.width; cx += A.dx * cw; cy += A.dy * cw; width *= A.s;
+  }
   const sp = logoSprite(version, dark, euler, width);
   const ox = cx - sp.W / 2, oy = cy - sp.H / 2;
   ctx.drawImage(sp.img, ox, oy);
@@ -183,8 +193,7 @@ const TPLS = [
         title(ctx, rest.join('·').trim(), 270 * u, y + 90 * u, W - 330 * u, 50 * u, fg, { weight: 700 });
         fill(ctx, fg, 56 * u, y + rh - 40 * u, W - 112 * u, 1.5 * u);
       });
-      const L = logoSprite(s.key === 'neutro' ? 'preto' : 'branco', K.dark, angle(r, ['oficial', 'ascendente']), 430 * u);
-      ctx.drawImage(L.img, W - 56 * u - L.W * .95, H - 70 * u - L.H * .8);
+      { const lw = 430 * u, SW = lw / .9, SH = SW * .62; logo(ctx, { version: s.key === 'neutro' ? 'preto' : 'branco', dark: K.dark, euler: angle(r, ['oficial', 'ascendente']), cx: W - 56 * u - .45 * SW, cy: H - 70 * u - .3 * SH, width: lw }); }
       drawPanel(ctx, PANEL.volume({ w: 340 * u, h: 70 * u, v: 4 + Math.floor(r() * 10) }), 56 * u, H - 150 * u, 1, fg, 2.2 * u);
       mono(ctx, 'gelohub.com.br', 56 * u, H - 50 * u, 20 * u, fg);
     },
@@ -225,8 +234,7 @@ const TPLS = [
         title(ctx, v.join(':').trim(), W * .46, y + 2 * u, W * .5, 32 * u, fg, { weight: 600, tr: -.02 });
         y += 92 * u;
       });
-      const sp = logoSprite(s.key === 'neutro' ? 'preto' : 'branco', K.dark, angle(r, ['oficial', 'ascendente']), 300 * u);
-      ctx.drawImage(sp.img, W - 56 * u - sp.W * .95, H - 40 * u - sp.H * .85);
+      { const lw = 300 * u, SW = lw / .9, SH = SW * .62; logo(ctx, { version: s.key === 'neutro' ? 'preto' : 'branco', dark: K.dark, euler: angle(r, ['oficial', 'ascendente']), cx: W - 56 * u - .45 * SW, cy: H - 40 * u - .35 * SH, width: lw }); }
       mono(ctx, 'gelohub.com.br', 56 * u, H - 50 * u, 20 * u, fg);
     },
   },
@@ -277,8 +285,7 @@ const TPLS = [
       title(ctx, s.f.evento, bx + 44, 230, bw - 88, 52, '#000', { weight: 700 });
       ['uso pessoal e intransferível', 'apresente na entrada', 'em caso de perda, procure a produção'].forEach((t, i) => mono(ctx, t, bx + 44, 560 + i * 50, 16, '#000', { tr: .1 }));
       drawPanel(ctx, PANEL.track({ w: bw - 88 - 250, h: 50, text: 'gelohub.com.br' }), bx + 44, 935, 1, '#000', 2.4);
-      const sp = logoSprite('preto', false, E.frontal, 200);
-      ctx.drawImage(sp.img, bx + bw - 30 - sp.W, 960 - sp.H / 2);
+      { const lw = 200, SW = lw / .9; logo(ctx, { version: 'preto', dark: false, euler: E.frontal, cx: bx + bw - 30 - SW / 2, cy: 960, width: lw }); }
     },
   },
   {
@@ -417,7 +424,7 @@ const host = document.getElementById('tpls');
 const LABEL = { azul: 'azul', vermelho: 'vermelho', neutro: 'neutras', serie: 'azul · vermelho · alpha' };
 const FIELD = { projeto: 'projeto', linhas: 'créditos (função: nome, um por linha)', e1: 'etapa 1', e2: 'etapa 2', e3: 'etapa 3', evento: 'evento', funcao: 'função (produção, artista, imprensa, equipe)', d1: 'data 1', d2: 'data 2', d3: 'data 3', d4: 'data 4', vol: 'volume', titulo: 'título', info: 'info', sub: 'subtítulo', data: 'data', hora: 'hora', local: 'local', entrada: 'entrada', destaques: 'destaques (vírgula)', num: 'nº', nome: 'nome', cargo: 'cargo', email: 'e-mail', tel: 'telefone', texto: 'texto' };
 const cards = TPLS.map((T, i) => {
-  const st = { key: T.keys[0], arm: false, seed: 1000 + i * 77, f: { ...T.fields } };
+  const st = { key: T.keys[0], arm: false, seed: 1000 + i * 77, f: { ...T.fields }, L: { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }, mode: 'girar' };
   const el = document.createElement('article');
   el.className = 'tpl' + (T.wide ? ' wide' : '');
   el.innerHTML = `
@@ -427,6 +434,7 @@ const cards = TPLS.map((T, i) => {
       <div class="chips keys">${T.keys.map(k => `<button data-k="${k}" class="${k === st.key ? 'on' : ''}">${LABEL[k]}</button>`).join('')}</div>
       ${T.arm ? '<div class="chips"><button data-arm class="armb">+ braço</button></div>' : ''}
       <div class="tpl-f">${Object.keys(T.fields).map(k => `<label class="mono">${FIELD[k] || k}${k === 'texto' || k === 'linhas' ? `<textarea data-f="${k}" rows="3"></textarea>` : `<input data-f="${k}">`}</label>`).join('')}</div>
+      <div class="tpl-mv"><span class="mono">logo · arraste na peça</span><div class="chips"><button data-mv="girar" class="on">girar</button><button data-mv="mover">mover</button><button data-zero>zerar</button></div><label class="mono">tamanho <input type="range" min="40" max="220" value="100" data-size aria-label="Tamanho do logo"></label></div>
       <div class="tpl-b"><button class="btn" data-remix>remixar</button><button class="btn ghost" data-exp>baixar PNG</button></div>
       ${T.note ? `<p class="mono small dim">${T.note}</p>` : ''}
     </div>`;
@@ -434,23 +442,41 @@ const cards = TPLS.map((T, i) => {
   el.querySelectorAll('[data-f]').forEach(inp => { inp.value = st.f[inp.dataset.f]; });
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   let pending = 0;
-  const draw = () => { ctx.clearRect(0, 0, T.W, T.H); T.draw(ctx, T.W, T.H, st, rng(st.seed)); };
+  const draw = () => { ctx.clearRect(0, 0, T.W, T.H); CUR = st; T.draw(ctx, T.W, T.H, st, rng(st.seed)); CUR = null; };
   const later = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(draw); };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { st.key = b.dataset.k; el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); later(); }
     else if ('arm' in b.dataset) { st.arm = !st.arm; b.classList.toggle('on', st.arm); b.textContent = st.arm ? '− braço' : '+ braço'; later(); }
     else if ('remix' in b.dataset) { st.seed = (Math.random() * 1e9) | 0; later(); }
+    else if (b.dataset.mv) { st.mode = b.dataset.mv; el.querySelectorAll('[data-mv]').forEach(x => x.classList.toggle('on', x === b)); }
+    else if ('zero' in b.dataset) { st.L = { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }; el.querySelector('[data-size]').value = 100; later(); }
     else if ('exp' in b.dataset) exportCard(T, cv, st);
   });
-  el.addEventListener('input', e => { const k = e.target.dataset.f; if (k) { st.f[k] = e.target.value; later(); } });
+  el.addEventListener('input', e => {
+    if ('size' in e.target.dataset) { st.L.s = e.target.value / 100; later(); return; }
+    const k = e.target.dataset.f; if (k) { st.f[k] = e.target.value; later(); }
+  });
+  // arrastar na peça: girar em 3D ou mover
+  const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  let last = null;
+  cv.addEventListener('pointerdown', e => { last = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); cv.classList.add('grab'); });
+  cv.addEventListener('pointermove', e => {
+    if (!last) return;
+    const dx = e.clientX - last[0], dy = e.clientY - last[1]; last = [e.clientX, e.clientY];
+    if (st.mode === 'mover' || e.shiftKey) { const k = 1 / cv.getBoundingClientRect().width; st.L.dx += dx * k; st.L.dy += dy * k; }
+    else { qa.setFromAxisAngle(AY, dx * .012); qb.setFromAxisAngle(AX, dy * .012); st.L.q.premultiply(qa).premultiply(qb).normalize(); }
+    later();
+  });
+  const up = () => { last = null; cv.classList.remove('grab'); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   return { draw, el, T };
 });
 
 function download(c, name) { const a = document.createElement('a'); a.download = name; a.href = c.toDataURL('image/png'); a.click(); }
 function exportCard(T, cv, st) {
   const base = `gelo-${T.id}-${st.key}`;
-  if (T.transparent) { const c = Object.assign(document.createElement('canvas'), { width: T.W, height: T.H }); T.draw(c.getContext('2d'), T.W, T.H, { ...st, exporting: true }, rng(st.seed)); download(c, base + '.png'); toast('PNG transparente exportado'); return; }
+  if (T.transparent) { const c = Object.assign(document.createElement('canvas'), { width: T.W, height: T.H }); CUR = st; T.draw(c.getContext('2d'), T.W, T.H, { ...st, exporting: true }, rng(st.seed)); CUR = null; download(c, base + '.png'); toast('PNG transparente exportado'); return; }
   if (!T.parts) download(cv, base + '.png');
   else T.parts.forEach(([x, y, w, h], i) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h); download(c, `${base}-${i + 1}.png`); });
   toast('PNG exportado');
