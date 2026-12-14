@@ -22,4 +22,4 @@ O fogo do modo 4 é gerado em tempo real. Para usar uma foto no lugar, coloque u
 - Aplicações: 15 peças editáveis (posts, stories, série, perfil, cartaz, site, slide, cartão, folder, lower third, playlist), com cor-chave, remix e exportação em PNG.
 - Kit painel (`miv/panel.js`): formas em contorno no estilo dos sons automotivos dos anos 2000, baixáveis em SVG.
 - Lava: foto em `miv/img/lava.jpg`, usada como fundo, faixa e máscara (o logo vira recorte vazado para a lava).
-- Braços (asset opcional): `miv/img/braco-{cinza|branco}-{1..7}.webp`.
+- Braços (asset opcional): 6 poses em cinza e branco, `miv/img/braco-{cinza|branco}-{1..6}.webp`. A mão define o tamanho (cerca de 1/3 da largura do logo) e o braço sempre sai pela borda.

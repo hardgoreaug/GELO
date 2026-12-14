@@ -274,3 +274,4 @@ table.mono td{font-size:11px}
 .tpl-as .lvb{font:400 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;min-height:36px;padding:0 12px;border:1px solid var(--c40);background:transparent;border-radius:2px;cursor:pointer}
 .tpl-as .lvb.on{background:#000;color:#fff;border-color:#000}
 .tpl-as .lvb:disabled{opacity:.35;cursor:not-allowed}
+.arm-sub{margin-top:6px}

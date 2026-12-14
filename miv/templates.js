@@ -2,7 +2,7 @@
 // Cada peça é desenhada num canvas 2D: dá para editar o texto, trocar a cor-chave,
 // ligar o braço, remixar a composição e baixar em PNG no tamanho real.
 import * as THREE from 'three';
-import { logoSprite, drawArm, armImgs, LAVA_SRC, lavaReady, loadImg, toast } from './miv.js';
+import { logoSprite, drawArm, ARMS, ARM_POSES, armImgs, LAVA_SRC, lavaReady, loadImg, toast } from './miv.js';
 import { PANEL, drawPanel, shift } from './panel.js';
 
 const C = { azul: '#1801AB', vermelho: '#E2231A', nevoa: '#EEEEEE', calpha: '#D3D3D3', c70: '#5C5C5C' };
@@ -103,10 +103,11 @@ function logo(ctx, { version, dark, euler, cx, cy, width }) {
   ctx.drawImage(sp.img, ox, oy);
   const grips = {}; for (const [k, [gx, gy]] of Object.entries(sp.grips)) grips[k] = [gx + ox, gy + oy];
   if (main && CUR.armFrom !== 'off') {
-    const pose = pick(rng(CUR.seed + 5), { baixo: [1, 3], cima: [2, 6], lado: [7] }[CUR.armFrom]);
-    const [gx, gy] = grips[CUR.armFrom];
+    const fam = ARM_POSES[CUR.armFrom], pose = fam.includes(+CUR.armPose) ? +CUR.armPose : pick(rng(CUR.seed + 5), fam);
+    const cor = CUR.armCor === 'auto' ? (dark ? 'branco' : 'cinza') : CUR.armCor;
+    const [gx, gy] = grips[ARMS[pose].at || CUR.armFrom];
     // o braço tem tamanho próprio: não cresce junto com um logo gigante
-    drawArm(ctx, pose, dark ? 'branco' : 'cinza', gx, gy, cw, ctx.canvas.height, Math.min(width, cw * .62) * .85, sp.baseline);
+    drawArm(ctx, pose, cor, gx, gy, cw, ctx.canvas.height, Math.min(width * .34, cw * .26), sp.baseline);
   }
   return { grips, baseline: sp.baseline, width };
 }
@@ -441,7 +442,7 @@ const host = document.getElementById('tpls');
 const LABEL = { azul: 'azul', vermelho: 'vermelho', neutro: 'neutras', serie: 'azul · vermelho · alpha' };
 const FIELD = { projeto: 'projeto', linhas: 'créditos (função: nome, um por linha)', e1: 'etapa 1', e2: 'etapa 2', e3: 'etapa 3', evento: 'evento', funcao: 'função (produção, artista, imprensa, equipe)', d1: 'data 1', d2: 'data 2', d3: 'data 3', d4: 'data 4', vol: 'volume', titulo: 'título', info: 'info', sub: 'subtítulo', data: 'data', hora: 'hora', local: 'local', entrada: 'entrada', destaques: 'destaques (vírgula)', num: 'nº', nome: 'nome', cargo: 'cargo', email: 'e-mail', tel: 'telefone', texto: 'texto' };
 const cards = TPLS.map((T, i) => {
-  const st = { key: T.keys[0], armFrom: 'off', shape: 'off', lava: false, seed: 1000 + i * 77, f: { ...T.fields }, L: { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }, mode: 'girar' };
+  const st = { key: T.keys[0], armFrom: 'off', armPose: 'auto', armCor: 'auto', shape: 'off', lava: false, seed: 1000 + i * 77, f: { ...T.fields }, L: { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }, mode: 'girar' };
   const el = document.createElement('article');
   el.className = 'tpl' + (T.wide ? ' wide' : '');
   el.innerHTML = `
@@ -451,6 +452,8 @@ const cards = TPLS.map((T, i) => {
       <div class="chips keys">${T.keys.map(k => `<button data-k="${k}" class="${k === st.key ? 'on' : ''}">${LABEL[k]}</button>`).join('')}</div>
       <div class="tpl-as"><span class="mono">assets</span>
         <label class="mono">braço <select data-as="armFrom"><option value="off">sem</option><option value="baixo">de baixo</option><option value="cima">de cima</option><option value="lado">do lado</option></select></label>
+        <label class="mono">pose <select data-as="armPose"><option value="auto">sorteada</option>${Object.entries(ARMS).map(([n, a]) => `<option value="${n}">${a.name}</option>`).join('')}</select></label>
+        <label class="mono">cor <select data-as="armCor"><option value="auto">auto</option><option value="cinza">cinza</option><option value="branco">branco</option></select></label>
         <label class="mono">forma <select data-as="shape"><option value="off">sem</option><option value="barras">barras</option><option value="circulo">círculo</option><option value="botao">botão</option><option value="moldura">moldura</option><option value="onda">onda</option></select></label>
         <button class="lvb" data-lava>+ lava</button></div>
       <div class="tpl-f">${Object.keys(T.fields).map(k => `<label class="mono">${FIELD[k] || k}${k === 'texto' || k === 'linhas' ? `<textarea data-f="${k}" rows="3"></textarea>` : `<input data-f="${k}">`}</label>`).join('')}</div>
@@ -478,7 +481,13 @@ const cards = TPLS.map((T, i) => {
   });
   el.addEventListener('input', e => {
     if ('size' in e.target.dataset) { st.L.s = e.target.value / 100; later(); return; }
-    const as = e.target.dataset.as; if (as) { st[as] = e.target.value; if (as === 'armFrom') st.arm = st.armFrom !== 'off'; later(); return; }
+    const as = e.target.dataset.as; if (as) {
+      st[as] = e.target.value;
+      // escolher a pose já define de onde o braço vem
+      if (as === 'armPose' && st.armPose !== 'auto') { st.armFrom = ARMS[st.armPose].from; el.querySelector('[data-as="armFrom"]').value = st.armFrom; }
+      if (as === 'armFrom' && st.armPose !== 'auto' && ARMS[st.armPose].from !== st.armFrom) { st.armPose = 'auto'; el.querySelector('[data-as="armPose"]').value = 'auto'; }
+      st.arm = st.armFrom !== 'off'; later(); return;
+    }
     const k = e.target.dataset.f; if (k) { st.f[k] = e.target.value; later(); }
   });
   // arrastar na peça: girar em 3D ou mover

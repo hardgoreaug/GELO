@@ -146,6 +146,7 @@ function makeView(canvas, opt) {
 
   const _f = new THREE.Vector3(), _u = new THREE.Vector3(), sw = new THREE.Quaternion(), swE = new THREE.Euler(), tq = new THREE.Quaternion();
   const legible = () => { _f.set(0, 0, 1).applyQuaternion(logo.group.quaternion); _u.set(0, 1, 0).applyQuaternion(logo.group.quaternion); return _f.z > 0.45 && _u.y > 0.6; };
+  v.legible = legible;
   v.atPose = () => logo.group.quaternion.angleTo(v.target) < (v.sway ? 0.2 : 0.06);
 
   v.tick = (dt, now) => {
@@ -182,18 +183,21 @@ function makeView(canvas, opt) {
 // ---------- braços ----------
 // Regra: o braço sempre vem de algum lugar. A ponta (tail) fica sempre fora do quadro,
 // então nunca vemos o dono do braço; só a mão entra para encostar no logo (grip).
-// tail e grip em fração da largura da imagem (y também dividido pela largura).
+// tail e grip: x em fração da largura, y em fração da altura da imagem.
+// Cada pose existe em cinza e em branco (img/braco-{cinza|branco}-N.webp).
 const ARMS = {
-  1: { name: 'oferecer', from: 'baixo', tail: [0.00, 0.93], grip: [0.79, 0.34] },
-  2: { name: 'descer',   from: 'cima',  tail: [0.76, 0.00], grip: [0.56, 0.95] },
-  3: { name: 'pegar',    from: 'baixo', tail: [0.00, 0.96], grip: [0.80, 0.27] },
-  4: { name: 'estender', from: 'lado',  tail: [1.00, 0.17], grip: [0.10, 0.62] },
-  5: { name: 'erguer',   from: 'baixo', tail: [0.93, 1.00], grip: [0.67, 0.30] },
-  6: { name: 'apontar',  from: 'cima',  tail: [0.06, 0.00], grip: [0.66, 0.92] },
-  7: { name: 'alcançar', from: 'lado',  tail: [0.96, 0.03], grip: [0.10, 0.58] },
+  // hand: largura da mão em fração da largura da imagem (é a mão que define o tamanho do asset)
+  1: { name: 'oferecer', from: 'baixo', tail: [0.12, 0.97], grip: [0.78, 0.30], hand: .45 },
+  2: { name: 'descer',   from: 'cima',  tail: [0.17, 0.00], grip: [0.62, 0.95], hand: .68 },
+  3: { name: 'espiral',  from: 'baixo', at: 'pinca', tail: [0.05, 0.98], grip: [0.62, 0.24], hand: .55 },
+  4: { name: 'laço',     from: 'baixo', at: 'pinca', tail: [0.06, 0.99], grip: [0.66, 0.24], hand: .62 },
+  5: { name: 'onda',     from: 'baixo', tail: [0.92, 0.98], grip: [0.68, 0.30], hand: .45 },
+  6: { name: 'estender', from: 'lado',  tail: [0.98, 0.30], grip: [0.08, 0.45], hand: .30 },
 };
+const ARM_POSES = { baixo: [1, 3, 4, 5], cima: [2], lado: [6] };
 // onde a mão encosta no objeto, conforme de onde o braço vem
-const GRIP_AT = { baixo: [600, -190, 150], cima: [470, 185, 110], lado: [830, -10, 120] };
+// a mão segura ou quase encosta: palma rente à base, dedos rente ao topo, pinça no canto do O
+const GRIP_AT = { baixo: [600, -240, 150], cima: [470, 200, 110], lado: [835, -10, 120], pinca: [760, -185, 150] };
 const armImgs = {};
 for (const n of Object.keys(ARMS)) for (const f of ['cinza', 'branco']) {
   const im = new Image(); im.src = `img/braco-${f}-${n}.webp`; armImgs[`${f}-${n}`] = im;
@@ -201,8 +205,9 @@ for (const n of Object.keys(ARMS)) for (const f of ['cinza', 'branco']) {
 const armRatio = n => { const im = armImgs[`cinza-${n}`]; return im.naturalWidth ? im.naturalHeight / im.naturalWidth : 0.7; };
 
 // Acha escala e giro que levam a mão até o alvo e jogam a ponta do braço para fora do quadro.
-function armFit(n, gx, gy, W, H, s0, r0 = 0) {
-  const a = ARMS[n], k = armRatio(n);
+// handPx = largura da mão na tela. A escala só cresce um pouco além disso: a mão nunca fica gigante.
+function armFit(n, gx, gy, W, H, handPx, r0 = 0) {
+  const a = ARMS[n], k = armRatio(n), s0 = handPx / a.hand, sMax = s0 * 1.45;
   const ty = a.tail[1] * k, gyI = a.grip[1] * k, dX = a.tail[0] - a.grip[0], dY = ty - gyI;
   const P = { baixo: [-.25, 1], cima: [.1, -1], lado: [1, .15] }[a.from], pl = Math.hypot(...P);
   let best = null;
@@ -214,9 +219,9 @@ function armFit(n, gx, gy, W, H, s0, r0 = 0) {
     if (dx > 1e-6) t = Math.min(t, (W + m - gx) / dx); if (dx < -1e-6) t = Math.min(t, (-m - gx) / dx);
     if (dy > 1e-6) t = Math.min(t, (H + m - gy) / dy); if (dy < -1e-6) t = Math.min(t, (-m - gy) / dy);
     if (!isFinite(t) || t <= 0) continue;
-    const sc = Math.max(s0, t);
+    const sc = Math.min(sMax, Math.max(s0, t)), fora = t <= sMax;
     const dl = Math.hypot(dx, dy), align = (dx * P[0] + dy * P[1]) / (dl * pl); // o braço vem do lado certo
-    const cost = sc / s0 + Math.abs(deg) / 70 + (1 - align) * 0.9;
+    const cost = sc / s0 + Math.abs(deg) / 70 + (1 - align) * 0.9 + (fora ? 0 : 5);
     if (!best || cost < best.cost) best = { s: sc, r, cost, dx, dy };
   }
   return best || { s: s0, r: r0, dx: 0, dy: 1 };
@@ -227,14 +232,21 @@ function makeArm(img, view) {
   const src = () => `img/braco-${a.finish}-${a.pose}.webp`;
   a.set = (pose, finish) => { a.pose = pose; a.finish = finish; if (!img.src.endsWith(src())) img.src = src(); };
   a.tick = dt => {
-    const show = a.on && a.want && view.atPose() && !view.dragging;
+    // o braço acompanha o logo enquanto ele gira; some só se o logo ficar de costas
+    const show = a.on && a.want && view.legible();
     a.p += ((show ? 1 : 0) - a.p) * Math.min(1, dt * (show ? 1.8 : 5));
     if (a.p < 0.005) { img.style.opacity = 0; return; }
     const A = ARMS[a.pose], k = armRatio(a.pose);
     const left = view.project(-794, -167.5, 145), right = view.project(794, -167.5, 145);
     const lw = Math.hypot(right.x - left.x, right.y - left.y);
-    const g = view.project(...GRIP_AT[A.from]);
-    const fit = armFit(a.pose, g.x, g.y, view.w, view.h, lw * 0.9, Math.atan2(right.y - left.y, right.x - left.x));
+    const g = view.project(...GRIP_AT[A.at || A.from]);
+    const raw = armFit(a.pose, g.x, g.y, view.w, view.h, lw * .34, Math.atan2(right.y - left.y, right.x - left.x));
+    // suaviza escala e giro para o braço não pular entre soluções enquanto o logo se move
+    if (a.fs == null || a.lastPose !== a.pose) { a.fs = raw.s; a.fr = raw.r; a.lastPose = a.pose; }
+    const kf = Math.min(1, dt * 9); a.fs += (raw.s - a.fs) * kf;
+    let dr = raw.r - a.fr; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); a.fr += dr * kf;
+    const c = Math.cos(a.fr), sn = Math.sin(a.fr), tX = A.tail[0] - A.grip[0], tY = (A.tail[1] - A.grip[1]) * k;
+    const fit = { s: a.fs, r: a.fr, dx: tX * c - tY * sn, dy: tX * sn + tY * c };
     const e = 1 - Math.pow(1 - a.p, 3), back = (1 - e) * 0.75; // entra vindo da borda de onde nasce
     const ox = g.x + fit.dx * fit.s * back, oy = g.y + fit.dy * fit.s * back;
     img.style.width = fit.s + 'px';
@@ -245,11 +257,11 @@ function makeArm(img, view) {
   return a;
 }
 // mesma regra, desenhada num canvas 2D (templates)
-function drawArm(ctx, n, finish, gx, gy, W, H, s0, r0 = 0) {
+function drawArm(ctx, n, finish, gx, gy, W, H, handPx, r0 = 0) {
   const im = armImgs[`${finish}-${n}`]; if (!im || !im.naturalWidth) return;
-  const A = ARMS[n], k = armRatio(n), fit = armFit(n, gx, gy, W, H, s0, r0);
+  const A = ARMS[n], k = armRatio(n), fit = armFit(n, gx, gy, W, H, handPx, r0);
   ctx.save(); ctx.translate(gx, gy); ctx.rotate(fit.r);
-  ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = s0 * .04; ctx.shadowOffsetY = s0 * .03;
+  ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = handPx * .1; ctx.shadowOffsetY = handPx * .07;
   ctx.drawImage(im, -A.grip[0] * fit.s, -A.grip[1] * k * fit.s, fit.s, fit.s * k);
   ctx.restore();
 }
@@ -356,8 +368,8 @@ hero.setVersion('branco', true);
 const stage = $('#stage');
 const play = makeView($('#play'), { fill: .6, fillM: .84, lift: 20, liftM: 30, onDrag: () => { setChip('#ang-chips', 'livre'); $('#stage-hint').classList.add('gone'); }, homePose: () => state.pose });
 const playArm = makeArm($('#play-arm'), play);
-const state = { version: 'preto', bg: 'nevoa', pose: 'oficial', arm: 'off' };
-const ARM_FROM = { baixo: 1, cima: 2, lado: 7 };
+const state = { version: 'preto', bg: 'nevoa', pose: 'oficial', arm: 'off', armPose: 1, armCor: 'auto' };
+
 function setChip(sel, val) { $$(sel + ' button').forEach(b => b.classList.toggle('on', Object.values(b.dataset)[0] === val)); }
 
 function warnFor(v, bg) {
@@ -374,7 +386,13 @@ function applyPlay() {
   stage.dataset.bg = bg;
   play.setVersion(version, BGS[bg].dark);
   playArm.on = state.arm !== 'off';
-  if (playArm.on) playArm.set(ARM_FROM[state.arm], BGS[bg].dark ? 'branco' : 'cinza');
+  if (playArm.on) {
+    const poses = ARM_POSES[state.arm]; if (!poses.includes(state.armPose)) state.armPose = poses[0];
+    const cor = state.armCor === 'auto' ? (BGS[bg].dark ? 'branco' : 'cinza') : state.armCor;
+    playArm.set(state.armPose, cor);
+  }
+  $('#arm-pose').innerHTML = state.arm === 'off' ? '' : ARM_POSES[state.arm].map(n => `<button data-ap="${n}" class="${n === state.armPose ? 'on' : ''}">${ARMS[n].name}</button>`).join('');
+  $('#arm-extra').hidden = state.arm === 'off';
   $('#stage-tag').textContent = `${String(VERSIONS.indexOf(version) + 1).padStart(2, '0')} · ${version === 'vazado' ? 'contorno vazado' : version} · ${BGS[bg].name}`;
   const w = warnFor(version, bg); $('#warn').hidden = !w; $('#warn').textContent = w;
   const mod = 2 * stage.getBoundingClientRect().width / 64; stage.style.setProperty('--mod', mod + 'px');
@@ -382,6 +400,8 @@ function applyPlay() {
 $('#ver-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.version = b.dataset.v; setChip('#ver-chips', state.version); applyPlay(); });
 $('#bg-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.bg = b.dataset.bg; setChip('#bg-chips', state.bg); applyPlay(); });
 $('#ang-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; state.pose = b.dataset.a; setChip('#ang-chips', state.pose); play.setPose(state.pose); });
+$('#arm-pose').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.armPose = +b.dataset.ap; applyPlay(); });
+$('#arm-cor').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.armCor = b.dataset.ac; setChip('#arm-cor', state.armCor); applyPlay(); });
 $('#arm-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.arm = b.dataset.arm; setChip('#arm-chips', state.arm); playArm.p = 0; applyPlay(); });
 addEventListener('resize', applyPlay);
 applyPlay();
@@ -499,25 +519,25 @@ const syncT = () => {
 
 // braços: toque mexe a pose
 // cada pose, num quadro: o braço entra pela borda e encosta no logo
-let poseBg = 'nevoa';
+let poseBg = 'nevoa', poseCor = 'auto';
 async function drawPoses() {
   await Promise.all(Object.values(armImgs).map(im => im.decode().catch(() => {})));
   const host = $('#poses'), S = 640;
   if (!host.children.length) host.innerHTML = Object.entries(ARMS).map(([n, a]) => `<figure><canvas width="${S}" height="${S}" data-n="${n}" aria-label="Braço ${a.name}, vem ${a.from === 'lado' ? 'do lado' : 'de ' + a.from}"></canvas><figcaption class="mono">0${n} · ${a.name} · ${a.from === 'lado' ? 'do lado' : 'de ' + a.from}</figcaption></figure>`).join('');
-  const dark = poseBg !== 'nevoa', fin = dark ? 'branco' : 'cinza';
+  const dark = poseBg !== 'nevoa', fin = poseCor === 'auto' ? (dark ? 'branco' : 'cinza') : poseCor;
   const eul = { baixo: [0.32, -0.42, 0.06], cima: [0.36, -0.38, 0.04], lado: [0.28, -0.5, 0.05] };
   for (const cv of host.querySelectorAll('canvas')) {
     const n = +cv.dataset.n, A = ARMS[n], ctx = cv.getContext('2d');
     ctx.fillStyle = BGS[poseBg].fill; ctx.fillRect(0, 0, S, S);
-    const cx = A.from === 'lado' ? S * .42 : S * .5, cy = A.from === 'baixo' ? S * .4 : A.from === 'cima' ? S * .62 : S * .5;
-    const sp = logoSprite(dark ? 'branco' : 'preto', dark, eul[A.from], S * .62);
+    const cx = A.from === 'lado' ? S * .4 : S * .46, cy = n === 5 ? S * .66 : A.from === 'lado' ? S * .5 : S * .56;
+    const sp = logoSprite(dark ? 'branco' : 'preto', dark, eul[A.from], S * .56);
     const ox = cx - sp.W / 2, oy = cy - sp.H / 2;
     ctx.drawImage(sp.img, ox, oy);
-    const [gx, gy] = sp.grips[A.from];
-    drawArm(ctx, n, fin, gx + ox, gy + oy, S, S, S * .62 * .9, sp.baseline);
+    const [gx, gy] = sp.grips[A.at || A.from];
+    drawArm(ctx, n, fin, gx + ox, gy + oy, S, S, S * .56 * .34, sp.baseline);
   }
 }
-$('#pose-bg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; poseBg = b.dataset.pb; setChip('#pose-bg', poseBg); drawPoses(); });
+$('#pose-bg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pb) { poseBg = b.dataset.pb; $$('#pose-bg [data-pb]').forEach(x => x.classList.toggle('on', x === b)); } else { poseCor = b.dataset.pc; $$('#pose-bg [data-pc]').forEach(x => x.classList.toggle('on', x === b)); } drawPoses(); });
 document.fonts.ready.then(drawPoses);
 
 // barra: cor sobre capítulos de cor + capítulo atual
@@ -546,4 +566,4 @@ function loop() {
 requestAnimationFrame(loop);
 document.fonts.ready.then(thumbs);
 
-export { ARMS, armImgs, drawArm, LAVA_SRC, lavaReady, POSES, loadImg, copy, toast };
+export { ARMS, ARM_POSES, armImgs, drawArm, LAVA_SRC, lavaReady, POSES, loadImg, copy, toast };
