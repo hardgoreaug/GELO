@@ -203,10 +203,9 @@ const TPLS = [
       title(ctx, s.f.nome, x + 150 * u, y + bh / 2 + 22 * u, bw - 190 * u, 60 * u, fg, { weight: 700 });
       ctx.fillStyle = plate; ctx.beginPath(); ctx.roundRect(x, y + bh + 16 * u, bw * .72, 70 * u, 12 * u); ctx.fill();
       drawPanel(ctx, PANEL.track({ w: bw * .72, h: 70 * u, text: s.f.cargo }), x, y + bh + 16 * u, 1, fg, 2.4 * u);
-      const sp = logoSprite(s.key === 'vermelho' ? 'lava' : s.key === 'neutro' ? 'preto' : 'branco', true, E.oficial, 300 * u);
-      const pw = 330 * u, px = x + bw + 30 * u, py = y + 4 * u;
-      ctx.fillStyle = plate; ctx.beginPath(); ctx.roundRect(px, py, pw, bh - 8 * u, 16 * u); ctx.fill();
-      ctx.save(); ctx.beginPath(); ctx.roundRect(px, py, pw, bh - 8 * u, 16 * u); ctx.clip(); ctx.drawImage(sp.img, px + pw / 2 - sp.W / 2, py + (bh - 8 * u) / 2 - sp.H / 2); ctx.restore();
+      // o logo explode para fora da tarja, sem crescer demais (cerca de 1/4 da largura do quadro)
+      const lw = W * (.25 + r() * .05);
+      logo(ctx, { version: s.key === 'vermelho' ? 'lava' : s.key === 'neutro' ? 'preto' : 'branco', dark: s.key !== 'neutro', euler: angle(r, ['ascendente', 'oficial'], 1), cx: x + bw + lw * .2, cy: y + bh * .32, width: lw });
     },
   },
   {
