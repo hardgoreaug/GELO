@@ -40,7 +40,7 @@ const BGS = {
   vermelho: { name: 'vermelho brasa', fill: '#E2231A', dark: true  },
   lava:     { name: 'lava',           fill: 'lava',    dark: true  },
 };
-const VERSIONS = ['preto', 'branco', 'contorno', 'vazado'];
+const VERSIONS = ['preto', 'branco', 'contorno', 'vazado', 'lava'];
 
 // ---------- objeto ----------
 function makeLogo() {
@@ -49,8 +49,8 @@ function makeLogo() {
     preto: [new THREE.MeshStandardMaterial({ color: 0x050505, roughness: .55 }), new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: .6 })],
     branco: [new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, emissive: 0xffffff, emissiveIntensity: .5 }), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .55, emissive: 0xffffff, emissiveIntensity: .12 })],
     contorno: [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })),
-    tinta: [new THREE.MeshStandardMaterial({ color: 0xE2231A, roughness: .5, emissive: 0xE2231A, emissiveIntensity: .25 }), new THREE.MeshStandardMaterial({ color: 0xE2231A, roughness: .6 })],
   };
+  const lavaMat = makeLavaMat(); mats.lava = [lavaMat, lavaMat];
   const mesh = new THREE.Mesh(GEO, mats.preto);
   const lineMat = new LineMaterial({ color: 0x000000, linewidth: 2.4 });
   const lines = new LineSegments2(LINE_GEO, lineMat);
@@ -63,7 +63,7 @@ function makeLogo() {
     lines.visible = v === 'contorno' || v === 'vazado';
     lineMat.color.set(v === 'vazado' && dark ? 0xffffff : 0x000000);
   }
-  return { group, mesh, lines, lineMat, set, get version() { return version; } };
+  return { group, mesh, lines, lineMat, lavaMat, set, get version() { return version; } };
 }
 
 function addLights(scene) {
@@ -116,6 +116,7 @@ function makeView(canvas, opt) {
     const mobile = v.w < 700;
     frame(camera, v.w, v.h, mobile ? opt.fillM : opt.fill, mobile ? (opt.liftM || 0) : (opt.lift || 0), logo);
     logo.lineMat.resolution.set(v.w, v.h);
+    renderer.getDrawingBufferSize(logo.lavaMat.uniforms.uRes.value);
   };
 
   // arrastar para girar, com inércia
@@ -180,83 +181,120 @@ function makeView(canvas, opt) {
   return v;
 }
 
-// ---------- braço que segura o logo ----------
-// palm: ponto da palma na imagem (fração), anchor: ponto do objeto onde a palma encosta.
-const ARM_IMG = {
-  'braco-branco-a': { palm: [0.80, 0.44], scale: 0.95 },
-  'braco-cinza-1':  { palm: [0.80, 0.42], scale: 0.95 },
+// ---------- braços ----------
+// Regra: o braço sempre vem de algum lugar. A ponta (tail) fica sempre fora do quadro,
+// então nunca vemos o dono do braço; só a mão entra para encostar no logo (grip).
+// tail e grip em fração da largura da imagem (y também dividido pela largura).
+const ARMS = {
+  1: { name: 'oferecer', from: 'baixo', tail: [0.00, 0.93], grip: [0.79, 0.34] },
+  2: { name: 'descer',   from: 'cima',  tail: [0.76, 0.00], grip: [0.56, 0.95] },
+  3: { name: 'pegar',    from: 'baixo', tail: [0.00, 0.96], grip: [0.80, 0.27] },
+  4: { name: 'estender', from: 'lado',  tail: [1.00, 0.17], grip: [0.10, 0.62] },
+  5: { name: 'erguer',   from: 'baixo', tail: [0.93, 1.00], grip: [0.67, 0.30] },
+  6: { name: 'apontar',  from: 'cima',  tail: [0.06, 0.00], grip: [0.66, 0.92] },
+  7: { name: 'alcançar', from: 'lado',  tail: [0.96, 0.03], grip: [0.10, 0.58] },
 };
+// onde a mão encosta no objeto, conforme de onde o braço vem
+const GRIP_AT = { baixo: [600, -190, 150], cima: [470, 185, 110], lado: [830, -10, 120] };
+const armImgs = {};
+for (const n of Object.keys(ARMS)) for (const f of ['cinza', 'branco']) {
+  const im = new Image(); im.src = `img/braco-${f}-${n}.webp`; armImgs[`${f}-${n}`] = im;
+}
+const armRatio = n => { const im = armImgs[`cinza-${n}`]; return im.naturalWidth ? im.naturalHeight / im.naturalWidth : 0.7; };
+
+// Acha escala e giro que levam a mão até o alvo e jogam a ponta do braço para fora do quadro.
+function armFit(n, gx, gy, W, H, s0, r0 = 0) {
+  const a = ARMS[n], k = armRatio(n);
+  const ty = a.tail[1] * k, gyI = a.grip[1] * k, dX = a.tail[0] - a.grip[0], dY = ty - gyI;
+  const P = { baixo: [-.25, 1], cima: [.1, -1], lado: [1, .15] }[a.from], pl = Math.hypot(...P);
+  let best = null;
+  for (let deg = -64; deg <= 64; deg += 4) {
+    const r = r0 + deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    const dx = dX * c - dY * s, dy = dX * s + dY * c; // direção grip→tail na tela, por unidade de escala
+    const m = 0.06 * Math.max(W, H);
+    let t = Infinity;
+    if (dx > 1e-6) t = Math.min(t, (W + m - gx) / dx); if (dx < -1e-6) t = Math.min(t, (-m - gx) / dx);
+    if (dy > 1e-6) t = Math.min(t, (H + m - gy) / dy); if (dy < -1e-6) t = Math.min(t, (-m - gy) / dy);
+    if (!isFinite(t) || t <= 0) continue;
+    const sc = Math.max(s0, t);
+    const dl = Math.hypot(dx, dy), align = (dx * P[0] + dy * P[1]) / (dl * pl); // o braço vem do lado certo
+    const cost = sc / s0 + Math.abs(deg) / 70 + (1 - align) * 0.9;
+    if (!best || cost < best.cost) best = { s: sc, r, cost, dx, dy };
+  }
+  return best || { s: s0, r: r0, dx: 0, dy: 1 };
+}
+
 function makeArm(img, view) {
-  const a = { on: true, want: false, p: 0, key: 'braco-cinza-1' };
-  a.use = key => { if (a.key === key) return; a.key = key; img.src = `img/${key}.webp`; };
+  const a = { on: true, want: false, p: 0, pose: 1, finish: 'cinza' };
+  const src = () => `img/braco-${a.finish}-${a.pose}.webp`;
+  a.set = (pose, finish) => { a.pose = pose; a.finish = finish; if (!img.src.endsWith(src())) img.src = src(); };
   a.tick = dt => {
     const show = a.on && a.want && view.atPose() && !view.dragging;
-    a.p += ((show ? 1 : 0) - a.p) * Math.min(1, dt * (show ? 2.4 : 6));
+    a.p += ((show ? 1 : 0) - a.p) * Math.min(1, dt * (show ? 1.8 : 5));
     if (a.p < 0.005) { img.style.opacity = 0; return; }
-    const cfg = ARM_IMG[a.key];
+    const A = ARMS[a.pose], k = armRatio(a.pose);
     const left = view.project(-794, -167.5, 145), right = view.project(794, -167.5, 145);
-    const anchor = view.project(610, -190, 160);
     const lw = Math.hypot(right.x - left.x, right.y - left.y);
-    const ang = Math.atan2(right.y - left.y, right.x - left.x);
-    const w = lw * cfg.scale, ratio = img.naturalHeight / img.naturalWidth || 0.46, h = w * ratio;
-    const ox = cfg.palm[0] * w, oy = cfg.palm[1] * h;
-    const e = 1 - Math.pow(1 - a.p, 3);
-    const dx = (1 - e) * w * 0.55, dy = (1 - e) * h * 0.9;
-    img.style.width = w + 'px';
-    img.style.transformOrigin = `${ox}px ${oy}px`;
-    img.style.transform = `translate(${anchor.x - ox + dx}px, ${anchor.y - oy + dy}px) rotate(${ang}rad)`;
-    img.style.opacity = Math.min(1, a.p * 1.4);
+    const g = view.project(...GRIP_AT[A.from]);
+    const fit = armFit(a.pose, g.x, g.y, view.w, view.h, lw * 0.9, Math.atan2(right.y - left.y, right.x - left.x));
+    const e = 1 - Math.pow(1 - a.p, 3), back = (1 - e) * 0.75; // entra vindo da borda de onde nasce
+    const ox = g.x + fit.dx * fit.s * back, oy = g.y + fit.dy * fit.s * back;
+    img.style.width = fit.s + 'px';
+    img.style.transformOrigin = '0 0';
+    img.style.transform = `translate(${ox}px, ${oy}px) rotate(${fit.r}rad) translate(${-A.grip[0] * fit.s}px, ${-A.grip[1] * k * fit.s}px)`;
+    img.style.opacity = Math.min(1, a.p * 2);
   };
   return a;
 }
+// mesma regra, desenhada num canvas 2D (templates)
+function drawArm(ctx, n, finish, gx, gy, W, H, s0, r0 = 0) {
+  const im = armImgs[`${finish}-${n}`]; if (!im || !im.naturalWidth) return;
+  const A = ARMS[n], k = armRatio(n), fit = armFit(n, gx, gy, W, H, s0, r0);
+  ctx.save(); ctx.translate(gx, gy); ctx.rotate(fit.r);
+  ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = s0 * .04; ctx.shadowOffsetY = s0 * .03;
+  ctx.drawImage(im, -A.grip[0] * fit.s, -A.grip[1] * k * fit.s, fit.s, fit.s * k);
+  ctx.restore();
+}
 
-// ---------- lava (gerada por código) ----------
-function makeLava(canvas, { fade = 0, scale = 2.2 } = {}) {
+// ---------- lava ----------
+// Foto (ou vídeo, se LAVA_VIDEO estiver definido) usada como fundo, faixa e máscara do objeto.
+const LAVA_SRC = 'img/lava.jpg';
+let lavaVideo = null;
+const lavaTex = (() => {
   if (LAVA_VIDEO) {
-    const vid = Object.assign(document.createElement('video'), { src: LAVA_VIDEO, muted: true, loop: true, autoplay: true, playsInline: true });
-    vid.className = canvas.className; vid.style.objectFit = 'cover';
-    canvas.replaceWith(vid); vid.play().catch(() => {});
-    return { tick() {}, visible: false, el: vid, frame: () => null };
+    lavaVideo = Object.assign(document.createElement('video'), { src: LAVA_VIDEO, muted: true, loop: true, autoplay: true, playsInline: true });
+    lavaVideo.play().catch(() => {});
+    return new THREE.VideoTexture(lavaVideo);
   }
-  const r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
-  r.setPixelRatio(0.5);
-  r.outputColorSpace = THREE.LinearSRGBColorSpace;
-  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 7 }, uRes: { value: new THREE.Vector2(1, 1) }, uFade: { value: fade }, uScale: { value: scale } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+  return new THREE.TextureLoader().load(LAVA_SRC, t => { lavaAsp.value = t.image.width / t.image.height; });
+})();
+lavaTex.colorSpace = THREE.SRGBColorSpace;
+lavaTex.wrapS = lavaTex.wrapT = THREE.MirroredRepeatWrapping;
+const lavaAsp = { value: 1.5 };
+if (lavaVideo) lavaVideo.addEventListener('loadedmetadata', () => { lavaAsp.value = lavaVideo.videoWidth / lavaVideo.videoHeight; });
+const lavaReady = LAVA_VIDEO ? Promise.resolve() : new Promise(res => { const i = new Image(); i.onload = i.onerror = res; i.src = LAVA_SRC; });
+const lavaTime = { value: 0 };
+
+// máscara: o objeto 3D é só um recorte. Nenhuma luz ou sombra nele: a silhueta abre uma janela
+// para a lava (vídeo em loop), que fica parada na tela enquanto o objeto gira por cima.
+function makeLavaMat() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: lavaTex }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: lavaTime, uAsp: lavaAsp },
+    vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix*normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      precision highp float; varying vec2 vUv; uniform float uTime, uFade, uScale; uniform vec2 uRes;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
-      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-        return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*n(p); p=p*2.02+vec2(1.7,9.2); a*=.5; } return v; }
+      uniform sampler2D uTex; uniform vec2 uRes; uniform float uTime, uAsp; varying vec3 vN;
       void main(){
-        vec2 p = vec2(vUv.x*uRes.x/uRes.y, vUv.y)*uScale;
-        float t = uTime*.05;
-        vec2 q = vec2(fbm(p+vec2(0.,t)), fbm(p+vec2(5.2,1.3)-t));
-        vec2 r = vec2(fbm(p+3.*q+vec2(1.7,9.2)+t*1.6), fbm(p+3.*q+vec2(8.3,2.8)-t*1.2));
-        float f = fbm(p+2.6*r);
-        float ridge = 1.-abs(fbm(p*1.7+r*1.3+vec2(t,-t))*2.-1.);
-        float heat = f*.55 + pow(ridge,3.)*.75;
-        heat *= .85 + .15*sin(uTime*.8 + f*9.);
-        vec3 crust = mix(vec3(.05,.015,.012), vec3(.20,.06,.04), smoothstep(.2,.7,f));
-        vec3 hot = mix(vec3(.886,.137,.102), vec3(1.,.47,.07), smoothstep(.55,.8,heat));
-        hot = mix(hot, vec3(1.,.83,.42), smoothstep(.82,.98,heat));
-        vec3 col = mix(crust, hot, smoothstep(.42,.62,heat));
-        col = mix(col, vec3(.886,.137,.102), smoothstep(1.-uFade, 1., vUv.y)*step(.001,uFade));
-        gl_FragColor = vec4(col,1.);
+        vec2 c = gl_FragCoord.xy/uRes - .5; float a = uRes.x/uRes.y;
+        if (a > uAsp) c.y *= uAsp/a; else c.x *= a/uAsp;
+        vec2 uv = c*.92 + .5;
+        float t = uTime;
+        uv += vec2(t*.006, -t*.002);
+        uv += .005*vec2(sin(uv.y*16. + t*1.1), cos(uv.x*12. - t*.9));
+        vec3 col = texture2D(uTex, uv).rgb;
+        gl_FragColor = vec4(col, 1.);
+        #include <colorspace_fragment>
       }`,
   });
-  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
-  const L = { visible: false, el: canvas };
-  L.resize = () => { const b = canvas.getBoundingClientRect(); r.setSize(Math.max(1, b.width), Math.max(1, b.height), false); mat.uniforms.uRes.value.set(Math.max(1, b.width), Math.max(1, b.height)); };
-  L.tick = dt => { mat.uniforms.uTime.value += dt; r.render(scene, cam); };
-  L.frame = () => { L.resize(); r.render(scene, cam); return canvas.toDataURL('image/jpeg', .85); };
-  new IntersectionObserver(([en]) => { L.visible = en.isIntersecting && !canvas.hidden; }).observe(canvas);
-  addEventListener('resize', L.resize);
-  L.resize();
-  return L;
 }
 
 // ---------- miniaturas e exportação (renderizador fora da tela) ----------
@@ -273,10 +311,29 @@ function renderLogo({ version, dark, quat, w, h, fill = .72, lineScale = 1 }) {
   snapLogo.group.quaternion.copy(quat);
   snapLogo.lineMat.resolution.set(w, h);
   snapLogo.lineMat.linewidth = 2.4 * lineScale;
+  snapLogo.lavaMat.uniforms.uRes.value.set(w, h);
   snapR.toneMapping = (version === 'contorno' || version === 'vazado') ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
   [snapLogo.mesh.material].flat().forEach(m => m.needsUpdate = true);
   snapR.render(snapScene, snapCam);
   return snapR.domElement;
+}
+// sprite do logo para os templates: imagem recortada + pontos onde a mão encosta
+const spriteCache = new Map();
+export function logoSprite(version, dark, euler, width) {
+  const W = Math.round(width / 0.9), H = Math.round(W * 0.62);
+  const key = [version, dark, euler.map(v => v.toFixed(3)).join(','), W].join('|');
+  if (spriteCache.has(key)) return spriteCache.get(key);
+  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...euler));
+  const gl = renderLogo({ version, dark, quat, w: W, h: H, fill: .9, lineScale: W / 900 });
+  const img = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  img.getContext('2d').drawImage(gl, 0, 0);
+  snapLogo.group.updateMatrixWorld();
+  const pr = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(snapLogo.group.matrixWorld).project(snapCam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+  const grips = Object.fromEntries(Object.entries(GRIP_AT).map(([k, p]) => [k, pr(...p)]));
+  const sp = { img, W, H, grips, baseline: Math.atan2(pr(794, -167, 145)[1] - pr(-794, -167, 145)[1], pr(794, -167, 145)[0] - pr(-794, -167, 145)[0]) };
+  if (spriteCache.size > 80) spriteCache.clear();
+  spriteCache.set(key, sp);
+  return sp;
 }
 function paintBg(ctx, bg, w, h, lavaImg) {
   if (bg === 'alpha') {
@@ -304,15 +361,13 @@ const copy = txt => (navigator.clipboard ? navigator.clipboard.writeText(txt) : 
 // capa
 const hero = makeView($('#hero'), { fill: .56, fillM: .86, lift: 40, liftM: 60, sway: true });
 hero.setVersion('branco', true);
-const heroArm = makeArm($('#hero-arm'), hero); heroArm.use('braco-branco-a');
-setTimeout(() => { heroArm.want = true; }, 1100);
 
 // playground
 const stage = $('#stage');
 const play = makeView($('#play'), { fill: .6, fillM: .84, lift: 20, liftM: 30, onDrag: () => { setChip('#ang-chips', 'livre'); $('#stage-hint').classList.add('gone'); }, homePose: () => state.pose });
 const playArm = makeArm($('#play-arm'), play);
-const stageLava = makeLava($('#stage-lava'));
-const state = { version: 'preto', bg: 'nevoa', pose: 'oficial' };
+const state = { version: 'preto', bg: 'nevoa', pose: 'oficial', arm: 'off' };
+const ARM_FROM = { baixo: 1, cima: 2, lado: 7 };
 function setChip(sel, val) { $$(sel + ' button').forEach(b => b.classList.toggle('on', Object.values(b.dataset)[0] === val)); }
 
 function warnFor(v, bg) {
@@ -320,15 +375,16 @@ function warnFor(v, bg) {
   if (v === 'preto' && d) return 'baixo contraste · sobre fundo escuro ou cor, use branco ou contorno vazado';
   if (v === 'branco' && !d) return 'baixo contraste · sobre fundo claro, use preto ou contorno';
   if (v === 'contorno' && bg === 'lava') return 'sobre lava, use branco ou contorno vazado';
+  if (v === 'lava' && bg === 'azul') return 'evitar · a lava não divide peça com o Azul Gelo';
+  if (v === 'lava' && bg === 'lava') return 'máscara de lava sobre lava some · use um fundo chapado';
   return '';
 }
 function applyPlay() {
   const { version, bg } = state;
   stage.dataset.bg = bg;
   play.setVersion(version, BGS[bg].dark);
-  $('#stage-lava').hidden = bg !== 'lava';
-  stageLava.visible = bg === 'lava';
-  playArm.use(BGS[bg].dark ? 'braco-branco-a' : 'braco-cinza-1');
+  playArm.on = state.arm !== 'off';
+  if (playArm.on) playArm.set(ARM_FROM[state.arm], BGS[bg].dark ? 'branco' : 'cinza');
   $('#stage-tag').textContent = `${String(VERSIONS.indexOf(version) + 1).padStart(2, '0')} · ${version === 'vazado' ? 'contorno vazado' : version} · ${BGS[bg].name}`;
   const w = warnFor(version, bg); $('#warn').hidden = !w; $('#warn').textContent = w;
   const mod = 2 * stage.getBoundingClientRect().width / 64; stage.style.setProperty('--mod', mod + 'px');
@@ -336,7 +392,7 @@ function applyPlay() {
 $('#ver-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.version = b.dataset.v; setChip('#ver-chips', state.version); applyPlay(); });
 $('#bg-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.bg = b.dataset.bg; setChip('#bg-chips', state.bg); applyPlay(); });
 $('#ang-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; state.pose = b.dataset.a; setChip('#ang-chips', state.pose); play.setPose(state.pose); });
-$('#arm-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; playArm.on = b.dataset.arm === 'on'; setChip('#arm-chips', b.dataset.arm); });
+$('#arm-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.arm = b.dataset.arm; setChip('#arm-chips', state.arm); playArm.p = 0; applyPlay(); });
 addEventListener('resize', applyPlay);
 applyPlay();
 // o braço entra quando o playground aparece na tela
@@ -346,7 +402,7 @@ async function exportPNG(withBg) {
   const r = stage.getBoundingClientRect(), W = 2400, H = Math.round(W * r.height / r.width);
   const gl = renderLogo({ version: state.version, dark: BGS[state.bg].dark, quat: play.logo.group.quaternion, w: W, h: H, fill: r.width < 700 ? .84 : .6, lineScale: W / r.width });
   let lavaImg = null;
-  if (withBg && state.bg === 'lava') lavaImg = await loadImg(stageLava.frame());
+  if (withBg && state.bg === 'lava') lavaImg = await loadImg(LAVA_SRC);
   const c = compose({ bg: withBg ? state.bg : null, w: W, h: H, lavaImg, layers: [ctx => ctx.drawImage(gl, 0, 0)] });
   const a = document.createElement('a');
   a.download = `gelo-${state.version}-${withBg ? state.bg : 'transparente'}.png`;
@@ -357,13 +413,15 @@ $('#exp-alpha').addEventListener('click', () => exportPNG(false));
 $('#exp-bg').addEventListener('click', () => exportPNG(true));
 
 // calor
-const calorLava = makeLava($('#calor-lava'), { fade: .35, scale: 2.6 });
+const calor = makeView($('#calor-view'), { fill: .7, fillM: .95, lift: 0, liftM: 0, sway: true });
+calor.setVersion('lava', true);
 
 // miniaturas
 const OF = poseQ('oficial');
 const shot = (version, bg, extra = {}) => renderLogo({ version, dark: BGS[bg] ? BGS[bg].dark : true, quat: OF, w: 800, h: 600, ...extra }).toDataURL('image/png');
 async function thumbs() {
-  const lavaImg = await loadImg(calorLava.frame ? calorLava.frame() : '');
+  await lavaReady;
+  const lavaImg = await loadImg(LAVA_SRC);
   for (const f of $$('#ver-cards figure')) {
     const [v, bg] = f.dataset.thumb.split('|');
     const logoImg = await loadImg(shot(v, bg));
@@ -403,8 +461,8 @@ function tintShot() {
   const box = (x, y, w, h, cls) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${cls}"/>`;
   const lab = (x, y) => `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central">x</text>`;
   $('#prot-svg').innerHTML = `
-    <style>.z{fill:none;stroke:#9A9A9A;stroke-width:3;stroke-dasharray:14 10}.m{fill:#EEEEEE}.q{fill:none;stroke:#E2231A;stroke-width:3}
-      text{font:400 52px 'Geist Mono',monospace;fill:#E2231A}</style>
+    <style>#prot-svg .z{fill:none;stroke:#9A9A9A;stroke-width:3;stroke-dasharray:14 10}#prot-svg .m{fill:#EEEEEE}#prot-svg .q{fill:none;stroke:#E2231A;stroke-width:3}
+      #prot-svg text{font:400 52px 'Geist Mono',monospace;fill:#E2231A}</style>
     ${box(x0 - X, y0 - X, x1 - x0 + 2 * X, y1 - y0 + 2 * X, 'm')}
     ${box(x0 - X, y0 - X, x1 - x0 + 2 * X, y1 - y0 + 2 * X, 'z')}
     ${box(x0, y0, x1 - x0, y1 - y0, 'z')}
@@ -450,7 +508,27 @@ const syncT = () => {
 ['#t-fam', '#t-w', '#t-s'].forEach(s => $(s).addEventListener('input', syncT)); syncT();
 
 // braços: toque mexe a pose
-$('#poses').addEventListener('click', e => { const f = e.target.closest('figure'); if (!f) return; f.classList.add('wig'); setTimeout(() => f.classList.remove('wig'), 900); });
+// cada pose, num quadro: o braço entra pela borda e encosta no logo
+let poseBg = 'nevoa';
+async function drawPoses() {
+  await Promise.all(Object.values(armImgs).map(im => im.decode().catch(() => {})));
+  const host = $('#poses'), S = 640;
+  if (!host.children.length) host.innerHTML = Object.entries(ARMS).map(([n, a]) => `<figure><canvas width="${S}" height="${S}" data-n="${n}" aria-label="Braço ${a.name}, vem ${a.from === 'lado' ? 'do lado' : 'de ' + a.from}"></canvas><figcaption class="mono">0${n} · ${a.name} · ${a.from === 'lado' ? 'do lado' : 'de ' + a.from}</figcaption></figure>`).join('');
+  const dark = poseBg !== 'nevoa', fin = dark ? 'branco' : 'cinza';
+  const eul = { baixo: [0.32, -0.42, 0.06], cima: [0.36, -0.38, 0.04], lado: [0.28, -0.5, 0.05] };
+  for (const cv of host.querySelectorAll('canvas')) {
+    const n = +cv.dataset.n, A = ARMS[n], ctx = cv.getContext('2d');
+    ctx.fillStyle = BGS[poseBg].fill; ctx.fillRect(0, 0, S, S);
+    const cx = A.from === 'lado' ? S * .42 : S * .5, cy = A.from === 'baixo' ? S * .4 : A.from === 'cima' ? S * .62 : S * .5;
+    const sp = logoSprite(dark ? 'branco' : 'preto', dark, eul[A.from], S * .62);
+    const ox = cx - sp.W / 2, oy = cy - sp.H / 2;
+    ctx.drawImage(sp.img, ox, oy);
+    const [gx, gy] = sp.grips[A.from];
+    drawArm(ctx, n, fin, gx + ox, gy + oy, S, S, S * .62 * .9, sp.baseline);
+  }
+}
+$('#pose-bg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; poseBg = b.dataset.pb; setChip('#pose-bg', poseBg); drawPoses(); });
+document.fonts.ready.then(drawPoses);
 
 // barra: cor sobre capítulos de cor + capítulo atual
 const bar = $('.bar'), navA = $$('.bar-nav a');
@@ -461,7 +539,6 @@ function onScroll() {
   let cur = null;
   navA.forEach(a => { const r = $(a.getAttribute('href')).getBoundingClientRect(); if (r.top <= innerHeight * .4) cur = a; });
   navA.forEach(a => a.classList.toggle('cur', a === cur));
-  heroArm.want = $('#capa').getBoundingClientRect().bottom > innerHeight * .65 && performance.now() > 1100;
 }
 addEventListener('scroll', onScroll, { passive: true });
 onScroll();
@@ -470,11 +547,13 @@ onScroll();
 const clock = new THREE.Clock();
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05), now = performance.now();
-  if (hero.visible) { hero.tick(dt, now); heroArm.tick(dt); }
+  lavaTime.value += dt;
+  if (hero.visible) hero.tick(dt, now);
   if (play.visible) { play.tick(dt, now); playArm.tick(dt); }
-  if (stageLava.visible && state.bg === 'lava') stageLava.tick(dt);
-  if (calorLava.visible) calorLava.tick(dt);
+  if (calor.visible) calor.tick(dt, now);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 document.fonts.ready.then(thumbs);
+
+export { ARMS, armImgs, drawArm, LAVA_SRC, lavaReady, POSES, loadImg, copy, toast };

@@ -28,9 +28,10 @@
     <a href="#alpha">05 alpha</a>
     <a href="#tipografia">06 tipografia</a>
     <a href="#calor">07 calor</a>
-    <a href="#bracos">08 braços</a>
+    <a href="#bracos">08 assets</a>
     <a href="#evitar">09 evitar</a>
-    <a href="#proximas">10 próximas fases</a>
+    <a href="#aplicacoes">10 aplicações</a>
+    <a href="#proximas">11 próximas fases</a>
   </nav>
   <span class="bar-ver">v0.1 · fase 1 · 12/2026</span>
 </header>
@@ -40,7 +41,6 @@
 <!-- CAPA ------------------------------------------------------------ -->
 <section id="capa" class="capa" data-tone="azul">
   <canvas class="view" id="hero" aria-label="Logo GELO em 3D. Arraste para girar."></canvas>
-  <img class="arm" id="hero-arm" src="img/braco-branco-a.webp" alt="" aria-hidden="true">
   <div class="capa-txt">
     <p class="mono">Manual de Identidade Visual</p>
     <p class="mono dim">produtora criativa brasileira · gelohub.com.br</p>
@@ -67,7 +67,6 @@
   <div class="play">
     <div class="stage" id="stage" data-bg="nevoa">
       <div class="stage-bg" id="stage-bg"></div>
-      <canvas class="lava" id="stage-lava" hidden></canvas>
       <canvas class="view" id="play" aria-label="Playground do logo 3D. Arraste para girar, toque duplo para voltar à pose oficial."></canvas>
       <img class="arm" id="play-arm" src="img/braco-cinza-1.webp" alt="" aria-hidden="true">
       <span class="stage-tag mono" id="stage-tag">01 · preto · névoa</span>
@@ -81,6 +80,7 @@
           <button data-v="branco">branco</button>
           <button data-v="contorno">contorno</button>
           <button data-v="vazado">vazado</button>
+          <button data-v="lava">máscara lava</button>
         </div>
       </fieldset>
       <fieldset>
@@ -106,10 +106,12 @@
         </div>
       </fieldset>
       <fieldset>
-        <legend class="mono">braço</legend>
+        <legend class="mono">asset · braço</legend>
         <div class="chips" id="arm-chips">
-          <button data-arm="on" class="on">segurando</button>
-          <button data-arm="off">sem braço</button>
+          <button data-arm="baixo">de baixo</button>
+          <button data-arm="cima">de cima</button>
+          <button data-arm="lado">do lado</button>
+          <button data-arm="off" class="on">sem braço</button>
         </div>
       </fieldset>
       <p class="warn mono" id="warn" hidden></p>
@@ -117,7 +119,7 @@
         <button class="btn" id="exp-alpha">baixar PNG transparente</button>
         <button class="btn ghost" id="exp-bg">baixar PNG com fundo</button>
       </div>
-      <p class="mono small dim">Exporta em 2400 px no ângulo da tela. O braço não entra no arquivo.</p>
+      <p class="mono small dim">Exporta em 2400 px no ângulo da tela. O braço é um asset e não entra no arquivo do logo.</p>
     </div>
   </div>
   <div class="grid2 notes">
@@ -135,12 +137,13 @@
 <!-- 02 VERSÕES ----------------------------------------------------- -->
 <section id="versoes" class="sec alt">
   <div class="sec-head"><span class="mono">02</span><h2>Versões</h2></div>
-  <p class="intro">Uma estrutura, quatro acabamentos. A escolha depende do fundo: o logo precisa se destacar sem pedir ajuda.</p>
+  <p class="intro">Uma estrutura, cinco acabamentos. A escolha depende do fundo: o logo precisa se destacar sem pedir ajuda.</p>
   <div class="cards4" id="ver-cards">
     <figure data-thumb="preto|nevoa"><div class="th"></div><figcaption><b>Preto</b><span>Sobre branco, névoa e alpha. A versão principal.</span></figcaption></figure>
     <figure data-thumb="branco|azul"><div class="th"></div><figcaption><b>Branco</b><span>Sobre Azul Gelo, Vermelho Brasa e preto.</span></figcaption></figure>
     <figure data-thumb="contorno|branco"><div class="th"></div><figcaption><b>Contorno</b><span>Faces brancas com arestas pretas. Para fundos claros, quando o preto pesa demais.</span></figcaption></figure>
     <figure data-thumb="vazado|lava"><div class="th"></div><figcaption><b>Contorno vazado</b><span>Só as arestas. Sobre imagem (lava, foto) e cor chapada.</span></figcaption></figure>
+    <figure data-thumb="lava|vermelho"><div class="th"></div><figcaption><b>Máscara de lava</b><span>O objeto vira janela para a lava. Sobre vermelho, preto e neutras; nunca com o azul.</span></figcaption></figure>
   </div>
 </section>
 
@@ -262,44 +265,47 @@
 
 <!-- 07 CALOR ------------------------------------------------------- -->
 <section id="calor" class="calor" data-tone="vermelho">
-  <canvas class="lava" id="calor-lava" aria-hidden="true"></canvas>
+  <canvas class="view" id="calor-view" aria-label="Logo GELO com máscara de lava. Arraste para girar."></canvas>
   <div class="calor-in">
     <div class="sec-head"><span class="mono">07</span><h2>Calor</h2></div>
     <p class="lead">A lava é a brasa em movimento. Ela pertence ao Vermelho Brasa.</p>
     <ul class="rules">
       <li>Lava, fogo e brasa só entram em peças vermelhas ou neutras. Nunca com o Azul Gelo.</li>
       <li>Em vídeo, sempre em loop, sem corte aparente. Em peça estática, um quadro do loop.</li>
+      <li>A lava pode preencher o objeto: o logo vira uma máscara e a lava corre por dentro dele.</li>
       <li>Sobre lava, o logo vai em contorno vazado branco ou branco sólido.</li>
       <li>O azul fica com o frio: gelo, alpha e branco.</li>
     </ul>
-    <p class="mono small">Lava gerada por código, provisória até chegarem os vídeos.</p>
+    <p class="mono small">Foto de lava provisória até chegarem os vídeos. Arraste o objeto.</p>
   </div>
 </section>
 
 <!-- 08 BRAÇOS ------------------------------------------------------ -->
 <section id="bracos" class="sec">
-  <div class="sec-head"><span class="mono">08</span><h2>Braços: um acento</h2></div>
+  <div class="sec-head"><span class="mono">08</span><h2>Assets</h2></div>
   <div class="grid2">
-    <p class="lead">Os braços aparecem e saem. Eles apresentam o logo, não decoram a peça.</p>
-    <ul class="rules dark">
-      <li>Toda peça funciona sem eles. O braço é uma camada opcional.</li>
-      <li>Só em momentos-chave: capa, abertura de vídeo, topo do site, post de anúncio.</li>
-      <li>No máximo um ou dois por peça, sempre interagindo com o logo.</li>
-      <li>Nunca como padrão repetido, fundo ou moldura de texto.</li>
-      <li>Cinza sobre fundo claro. Branco sobre Azul Gelo, Vermelho Brasa ou preto.</li>
-    </ul>
+    <p class="lead">Braços e lava são assets: entram quando ajudam a peça e saem quando não.</p>
+    <div class="body">
+      <h3>Braços</h3>
+      <p>Um recurso de movimento, não uma parte da marca. Quando entram, vêm sempre de algum lugar: o braço atravessa a borda do quadro e nunca vemos o dono dele.</p>
+      <p class="mono small dim">Cinza sobre fundo claro, branco sobre cor ou preto.</p>
+    </div>
   </div>
-  <div class="poses" id="poses">
-    <figure><img src="img/braco-cinza-1.webp" alt="Braço cinza, palma para cima, oferecendo" loading="lazy"><figcaption class="mono">01 · oferecer</figcaption></figure>
-    <figure><img src="img/braco-cinza-2.webp" alt="Braço cinza descendo, mão aberta" loading="lazy"><figcaption class="mono">02 · descer</figcaption></figure>
-    <figure><img src="img/braco-cinza-3.webp" alt="Braço cinza com laço, mão pegando" loading="lazy"><figcaption class="mono">03 · pegar</figcaption></figure>
-    <figure><img src="img/braco-cinza-4.webp" alt="Braço cinza trançado, mão estendida" loading="lazy"><figcaption class="mono">04 · estender</figcaption></figure>
-    <figure><img src="img/braco-cinza-5.webp" alt="Braço cinza em curva, mão para cima" loading="lazy"><figcaption class="mono">05 · erguer</figcaption></figure>
-    <figure><img src="img/braco-cinza-6.webp" alt="Braço cinza torcido, mão para baixo" loading="lazy"><figcaption class="mono">06 · apontar</figcaption></figure>
-    <figure class="on-azul"><img src="img/braco-branco-a.webp" alt="Braço branco, palma para cima" loading="lazy"><figcaption class="mono">01 · branco</figcaption></figure>
-    <figure class="on-vermelho"><img src="img/braco-branco-b.webp" alt="Braço branco, mão alcançando" loading="lazy"><figcaption class="mono">07 · alcançar · branco</figcaption></figure>
+  <div class="chips pose-bg" id="pose-bg">
+    <button data-pb="nevoa" class="on">névoa · cinza</button>
+    <button data-pb="azul">azul · branco</button>
+    <button data-pb="vermelho">vermelho · branco</button>
   </div>
+  <div class="poses" id="poses"></div>
   <p class="mono small dim">Renders provisórios, exportados da referência. Substituir pelos PNGs finais em alta.</p>
+  <div class="grid2 asset-painel">
+    <div class="body"><h3>Painel</h3><p>Formas em contorno vindas dos sons automotivos dos anos 2000: botões de preset inclinados, visor com rótulo, equalizador, knob, faixa, onda, volume e moldura. Servem de interface, de moldura para informação e de textura gráfica.</p><p class="mono small dim">Sempre em contorno, numa cor só: preto ou branco. O único preenchimento é o LED aceso. Toque nos presets, gire o knob, edite o visor.</p></div>
+  </div>
+  <div id="painel"></div>
+  <div class="grid2 asset-lava">
+    <div class="lava-swatch" role="img" aria-label="Foto de lava"></div>
+    <div class="body"><h3>Lava</h3><p>A brasa em movimento. Entra como fundo, como faixa ou como máscara dentro do objeto, sempre em peças vermelhas ou neutras.</p><p class="mono small dim">Foto provisória. Vídeos em loop em seguida.</p></div>
+  </div>
 </section>
 
 <!-- 09 EVITAR ------------------------------------------------------ -->
@@ -311,16 +317,29 @@
     <figure data-dont="lava-azul"><div class="th"></div><figcaption>Lava ou fogo junto com o Azul Gelo.</figcaption></figure>
     <figure data-dont="esticar"><div class="th"></div><figcaption>Esticar, achatar ou deformar o objeto.</figcaption></figure>
     <figure data-dont="cor-objeto"><div class="th"></div><figcaption>Pintar o objeto com uma cor do sistema.</figcaption></figure>
-    <figure data-dont="bracos"><div class="th"></div><figcaption>Braços soltos, repetidos ou como fundo.</figcaption></figure>
+    <figure data-dont="bracos"><div class="th"></div><figcaption>Braço solto no quadro (sem vir de fora), repetido ou como fundo.</figcaption></figure>
   </div>
 </section>
 
-<!-- 10 PRÓXIMAS ---------------------------------------------------- -->
+<!-- 10 APLICAÇÕES ------------------------------------------------- -->
+<section id="aplicacoes" class="sec apl">
+  <div class="sec-head"><span class="mono">10</span><h2>Aplicações</h2></div>
+  <div class="grid2">
+    <p class="lead">O sistema em uso. Edite, troque a cor, remixe e baixe.</p>
+    <div class="body">
+      <p>Cada peça segue as regras do manual e deixa o resto livre para experimentar: o ângulo do objeto, o corte, a escala e o enquadramento mudam a cada <b>remixar</b>. O logo pode vazar do quadro; a regra de uma cor por vez e a lava só no vermelho continuam valendo.</p>
+      <p class="mono small dim">Os PNGs saem no tamanho real da peça. Em peças de mais de uma parte, sai um arquivo por parte.</p>
+    </div>
+  </div>
+  <div class="tpls" id="tpls"></div>
+</section>
+
+<!-- 11 PRÓXIMAS ---------------------------------------------------- -->
 <section id="proximas" class="sec">
-  <div class="sec-head"><span class="mono">10</span><h2>Próximas fases</h2></div>
+  <div class="sec-head"><span class="mono">11</span><h2>Próximas fases</h2></div>
   <div class="phases">
-    <div><p class="mono">fase 2</p><h3>Digital</h3><p>Post 1:1 e 4:5, story 9:16, capa de destaque, avatar, banner, assinatura de e-mail. Templates editáveis com chave azul / vermelho e exportação em PNG.</p></div>
-    <div><p class="mono">fase 3</p><h3>Site, institucional, vídeo</h3><p>Home gelohub, folder, apresentação, cartão, papel timbrado, cartaz, credencial, vinheta de abertura, lower third, tela final.</p></div>
+    <div><p class="mono">próximo</p><h3>Vídeo e movimento</h3><p>Vinheta de abertura (o braço entra pela borda e entrega o logo, a lava sobe), lower third, tela final e a versão animada dos posts.</p></div>
+    <div><p class="mono">próximo</p><h3>Mais peças</h3><p>Assinatura de e-mail, papel timbrado, credencial, sinalização e o site gelohub completo.</p></div>
     <div><p class="mono">fase 3</p><h3>Merch</h3><p>Camiseta, adesivo, sacola e a forminha de gelo em formato de letra.</p></div>
   </div>
 </section>
@@ -334,6 +353,6 @@
 
 <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="miv.js"></script>
+<script type="module" src="templates.js"></script>
 </body>
 </html>

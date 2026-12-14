@@ -19,5 +19,7 @@ O fogo do modo 4 é gerado em tempo real. Para usar uma foto no lugar, coloque u
 
 `/miv/` — manual interativo, fase 1 (fundamentos): conceito, logo 3D com playground (versões, fundos, ângulos oficiais, braço e exportação em PNG), versões, área de proteção, cores (uma por vez), textura alpha, tipografia (Geist + Geist Mono, licença OFL em `miv/fonts/`), calor (lava), braços e usos a evitar.
 
-- Lava: gerada por código, provisória. Para usar um vídeo, coloque o arquivo em `miv/video/` e troque `LAVA_VIDEO` no topo de `miv/miv.js`.
-- Braços: `miv/img/` traz os renders provisórios (exportados da referência). Substitua pelos PNGs finais com o mesmo nome.
+- Aplicações: 15 peças editáveis (posts, stories, série, perfil, cartaz, site, slide, cartão, folder, lower third, playlist), com cor-chave, remix e exportação em PNG.
+- Kit painel (`miv/panel.js`): formas em contorno no estilo dos sons automotivos dos anos 2000, baixáveis em SVG.
+- Lava: foto provisória em `miv/img/lava.jpg`. O logo pode virar máscara (recorte vazado) para a lava. Para usar o vídeo em loop, coloque o arquivo em `miv/video/` e troque `LAVA_VIDEO` no topo de `miv/miv.js`.
+- Braços (asset opcional): `miv/img/braco-{cinza|branco}-{1..7}.webp`, renders provisórios. Substitua pelos PNGs finais com o mesmo nome.
