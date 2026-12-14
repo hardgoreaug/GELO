@@ -32,11 +32,11 @@ export const PANEL = {
     return { w, h: label ? h * 1.6 : h, ops };
   },
   // visor com rótulo pequeno à esquerda
-  display({ w = 520, h = 70, label = 'mode', text = '01 · preto' } = {}) {
+  display({ w = 520, h = 70, label = '', text = '01 · preto' } = {}) {
     return { w, h, ops: [
       { p: rrect(2, 2, w - 4, h - 4, [h * .14, h * .14, h * .14, h * .14]) },
-      { t: label, x: h * .32, y: h / 2 + h * .08, size: h * .17, dim: true, tr: .2 },
-      { t: text, x: w / 2 + h * .4, y: h / 2 + h * .15, size: h * .36, anchor: 'middle', tr: .32 },
+      ...(label ? [{ t: label, x: h * .32, y: h / 2 + h * .08, size: h * .17, dim: true, tr: .2 }] : []),
+      { t: text, x: w / 2 + (label ? h * .4 : 0), y: h / 2 + h * .15, size: h * .36, anchor: 'middle', tr: .32 },
     ] };
   },
   // equalizador de barras segmentadas, só contorno
@@ -52,14 +52,10 @@ export const PANEL = {
     return { w, h, ops };
   },
   // knob de sintonia com setas
-  knob({ d = 220, angle = -40, label = 'tune' } = {}) {
+  knob({ d = 220, angle = -40 } = {}) {
     const c = d / 2, R = d / 2 - 2, ops = [{ p: circ(c, c, R) }, { p: circ(c, c, R * .62) }, { p: circ(c, c, R * .52), thin: true }];
     for (let i = 0; i <= 20; i++) { const a = (135 + i * 13.5) * Math.PI / 180, r1 = R * .78, r2 = R * (i % 5 ? .84 : .9); ops.push({ p: line(c + r1 * Math.cos(a), c + r1 * Math.sin(a), c + r2 * Math.cos(a), c + r2 * Math.sin(a)), thin: true }); }
     const a = (angle - 90) * Math.PI / 180; ops.push({ p: line(c + R * .18 * Math.cos(a), c + R * .18 * Math.sin(a), c + R * .48 * Math.cos(a), c + R * .48 * Math.sin(a)) });
-    const tri = (ang) => { const t = ang * Math.PI / 180, r0 = R * .7, s = R * .07, px = c + r0 * Math.cos(t), py = c + r0 * Math.sin(t), nx = Math.cos(t), ny = Math.sin(t);
-      return `M${f(px + nx * s)},${f(py + ny * s)}L${f(px - ny * s - nx * s * .6)},${f(py + nx * s - ny * s * .6)}L${f(px + ny * s - nx * s * .6)},${f(py - nx * s - ny * s * .6)}Z`; };
-    [0, 90, 180, 270].forEach(t => ops.push({ p: tri(t), thin: true }));
-    ops.push({ t: label, x: c, y: c + R * .3, size: R * .13, anchor: 'middle', dim: true, tr: .2 });
     return { w: d, h: d, ops };
   },
   // ←—— CD 05  1'44 ——→
@@ -87,8 +83,6 @@ export const PANEL = {
       { p: rrect(w * .16, h * .2, w * .68, h * .52, [h * .1, h * .1, h * .1, h * .1]) },
       { p: rrect(w * .035, h * .2, w * .085, h * .6, [h * .14, h * .03, h * .14, h * .03], TAN), thin: true },
       { p: rrect(w * .88, h * .2, w * .085, h * .6, [h * .03, h * .14, h * .03, h * .14], -TAN), thin: true },
-      { p: line(w * .2, h * .84, w * .8, h * .84), thin: true },
-      ...Array.from({ length: 6 }, (_, i) => ({ p: circ(w * (.26 + i * .096), h * .84, h * .028), thin: true })),
     ] };
   },
   // disco
@@ -142,17 +136,16 @@ if (host) {
   let bg = 'nevoa', presetOn = 0, dispText = '01 · gelo', knobA = -40, eqLv = null, t0 = 0;
   const items = [
     { id: 'faceplate', name: 'moldura', make: () => PANEL.faceplate({ w: 900, h: 270 }), wide: true },
-    { id: 'display', name: 'visor', make: () => PANEL.display({ w: 620, h: 80, label: 'mode', text: dispText }), edit: true },
-    { id: 'presets', name: 'presets 1–4', make: () => {
+    { id: 'display', name: 'caixa', make: () => PANEL.display({ w: 620, h: 80, text: dispText }), edit: true },
+    { id: 'presets', name: 'botões', make: () => {
       const ps = [0, 1, 2, 3].map(i => PANEL.preset({ w: 130, h: 70, n: String(i + 1), on: i === presetOn, label: ['projetos', 'agenda', 'sobre', 'contato'][i] }));
       return { w: 4 * 142, h: ps[0].h, ops: ps.flatMap((p, i) => p.ops.map(o => shift(o, i * 142, 0))) };
     }, presets: true },
-    { id: 'eq', name: 'equalizador', make: () => PANEL.eq({ w: 620, h: 180, bars: 26, segs: 12, levels: eqLv }), wide: false },
-    { id: 'knob', name: 'knob', make: () => PANEL.knob({ d: 220, angle: knobA }), knob: true },
-    { id: 'track', name: 'faixa', make: () => PANEL.track({ w: 620, h: 60, text: "GELO 05  1'44" }) },
+    { id: 'eq', name: 'barras', make: () => PANEL.eq({ w: 620, h: 180, bars: 26, segs: 12, levels: eqLv }), wide: false },
+    { id: 'knob', name: 'círculo', make: () => PANEL.knob({ d: 220, angle: knobA }), knob: true },
+    { id: 'track', name: 'seta', make: () => PANEL.track({ w: 620, h: 60, text: 'gelohub.com.br' }) },
     { id: 'wave', name: 'onda', make: () => PANEL.wave({ w: 280, h: 100 }) },
-    { id: 'volume', name: 'volume', make: () => PANEL.volume({ w: 420, h: 90 }) },
-    { id: 'disc', name: 'disco', make: () => PANEL.disc({ d: 160 }) },
+    { id: 'volume', name: 'degraus', make: () => PANEL.volume({ w: 420, h: 90 }) },
   ];
   host.innerHTML = `<div class="chips" id="painel-bg">${Object.keys(BG).map(k => `<button data-pbg="${k}" class="${k === bg ? 'on' : ''}">${k === 'nevoa' ? 'névoa' : k}</button>`).join('')}</div>
     <div class="painel-grid">${items.map(it => `<figure class="pn ${it.wide ? 'wide' : ''}" data-id="${it.id}"><div class="pn-art"></div><figcaption><span class="mono">${it.name}</span>${it.edit ? '<input class="pn-in" maxlength="18" aria-label="Texto do visor">' : ''}<button class="mono pn-dl">svg ↓</button></figcaption></figure>`).join('')}</div>`;

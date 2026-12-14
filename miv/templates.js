@@ -92,16 +92,6 @@ function lcd(ctx, x, y, w, h, label, value, color, u) {
   mono(ctx, value, x + w / 2 + 30 * u, y + h / 2 + 12 * u, 32 * u, color, { tr: .32, align: 'center' });
   ctx.restore();
 }
-// motivo grande do kit painel, usado como campo gráfico atrás do logo (cortado pela borda, sem medo)
-function motif(ctx, ax, ay, aw, ah, fg, r, u, force) {
-  const kind = force || pick(r, ['eq', 'preset', 'knob', 'faceplate', 'eq']);
-  const sw = 2.6 * u;
-  if (kind === 'eq') drawPanel(ctx, PANEL.eq({ w: aw, h: ah, bars: 12 + Math.floor(r() * 14), segs: 8 + Math.floor(r() * 8), seed: Math.floor(r() * 9999) + 1 }), ax, ay, 1, fg, sw);
-  if (kind === 'preset') { const pw = aw * (1.05 + r() * .4), ph = pw * .55; drawPanel(ctx, PANEL.preset({ w: pw, h: ph, n: String(1 + Math.floor(r() * 6)), on: true }), ax + aw / 2 - pw / 2 + jit(r, aw * .15), ay + ah / 2 - ph / 2, 1, fg, sw * 1.6); }
-  if (kind === 'knob') { const d = Math.max(aw, ah) * (.8 + r() * .5); drawPanel(ctx, PANEL.knob({ d, angle: jit(r, 130), label: '' }), ax + aw / 2 - d / 2 + jit(r, aw * .2), ay + ah / 2 - d / 2, 1, fg, sw * 1.4); }
-  if (kind === 'faceplate') { const fw = aw * (1.15 + r() * .35), fh = fw * .32; drawPanel(ctx, PANEL.faceplate({ w: fw, h: fh }), ax + aw / 2 - fw / 2, ay + ah / 2 - fh / 2, 1, fg, sw * 1.4); }
-  return kind;
-}
 const fill = (ctx, c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 const ver = K => K.dark ? 'branco' : 'preto';
 const finish = K => K.dark ? 'branco' : 'cinza';
@@ -115,12 +105,15 @@ const TPLS = [
       const K = KEY[s.key], u = W / 1080;
       if (s.key === 'neutro') alpha(ctx, 0, 0, W, H, W / 64); else fill(ctx, K.bg, 0, 0, W, H);
       const fg = s.key === 'neutro' ? '#000' : K.fg;
-      motif(ctx, 0, 150 * u, W, H * .52, fg, r, u);
-      const L = logo(ctx, { version: ver(K), dark: K.dark, euler: angle(r, ['ascendente', 'oficial', 'tres4']), cx: W * (.5 + (s.arm ? 0 : jit(r, .1))), cy: H * (.42 + jit(r, .04)), width: s.arm ? W * .78 : W * (1.1 + r() * .3) });
+      const L = logo(ctx, { version: ver(K), dark: K.dark, euler: angle(r, ['ascendente', 'oficial', 'tres4']), cx: W * (.5 + (s.arm ? 0 : jit(r, .1))), cy: H * (.42 + jit(r, .04)), width: s.arm ? W * .78 : W * (1.2 + r() * .35) });
       if (s.arm) arm(ctx, L, 'baixo', pick(r, [1, 5, 3]), finish(K), W, H);
-      drawPanel(ctx, PANEL.display({ w: W - 96 * u, h: 84 * u, label: 'gelo', text: 'anúncio · 001' }), 48 * u, 40 * u, 1, fg, 3 * u);
-      title(ctx, s.f.titulo, 48 * u, H - 130 * u, W - 96 * u, 100 * u, fg, { anchor: 'bottom' });
-      drawPanel(ctx, PANEL.track({ w: W - 96 * u, h: 56 * u, text: s.f.info + ' · gelohub.com.br' }), 48 * u, H - 92 * u, 1, fg, 2.6 * u);
+      mono(ctx, 'GELO', 48 * u, 74 * u, 22 * u, fg, { weight: 600 });
+      mono(ctx, 'anúncio · 001', W - 48 * u, 74 * u, 22 * u, fg, { align: 'right' });
+      fill(ctx, fg, 48 * u, 96 * u, W - 96 * u, 2 * u);
+      title(ctx, s.f.titulo, 48 * u, H - 120 * u, W - 96 * u, 100 * u, fg, { anchor: 'bottom' });
+      fill(ctx, fg, 48 * u, H - 92 * u, W - 96 * u, 2 * u);
+      mono(ctx, s.f.info, 48 * u, H - 48 * u, 22 * u, fg);
+      mono(ctx, 'gelohub.com.br', W - 48 * u, H - 48 * u, 22 * u, fg, { align: 'right' });
     },
   },
   {
@@ -160,12 +153,11 @@ const TPLS = [
       fill(ctx, blockC, 0, 0, W, bh);
       mono(ctx, 'GELO apresenta', 56 * u, 110 * u, 24 * u, '#fff', { weight: 600 });
       title(ctx, s.f.titulo, 56 * u, bh - 64 * u, W - 112 * u, 124 * u, '#fff', { anchor: 'bottom' });
-      motif(ctx, 0, bh + 40 * u, W, 600 * u, '#000', r, u);
       const L = logo(ctx, { version: 'preto', dark: false, euler: angle(r, ['oficial', 'ascendente']), cx: W * .5, cy: bh + (330 + jit(r, 40)) * u, width: W * (s.arm ? .74 : .9) });
       if (s.arm) arm(ctx, L, 'lado', pick(r, [7, 4]), 'cinza', W, H);
       const y0 = H - 700 * u;
       ctx.fillStyle = '#fff'; ctx.fillRect(48 * u, y0 - 30 * u, W - 96 * u, 600 * u);
-      drawPanel(ctx, PANEL.display({ w: W - 144 * u, h: 96 * u, label: 'mode', text: '01 · evento' }), 72 * u, y0, 1, '#000', 2.5 * u);
+      drawPanel(ctx, PANEL.display({ w: W - 144 * u, h: 96 * u, label: '', text: 'programação' }), 72 * u, y0, 1, '#000', 2.5 * u);
       [['data', s.f.data], ['hora', s.f.hora], ['local', s.f.local]].forEach(([k, v], i) => {
         const y = y0 + (190 + i * 110) * u;
         mono(ctx, k, 72 * u, y, 20 * u, s.key === 'neutro' ? C.c70 : K.bg);
@@ -182,7 +174,7 @@ const TPLS = [
       const K = KEY[s.key], u = W / 1080;
       fill(ctx, s.key === 'neutro' ? '#fff' : K.bg, 0, 0, W, H);
       const fg = s.key === 'neutro' ? '#000' : '#fff', sw = 3 * u;
-      drawPanel(ctx, PANEL.display({ w: W - 112 * u, h: 96 * u, label: 'mode', text: s.f.titulo }), 56 * u, 70 * u, 1, fg, sw);
+      drawPanel(ctx, PANEL.display({ w: W - 112 * u, h: 96 * u, label: '', text: s.f.titulo }), 56 * u, 70 * u, 1, fg, sw);
       const rows = [s.f.d1, s.f.d2, s.f.d3, s.f.d4], on = Math.floor(r() * 4), y0 = 250 * u, rh = 190 * u;
       rows.forEach((t, i) => {
         const y = y0 + i * rh, [d, ...rest] = String(t).split('·');
@@ -223,7 +215,7 @@ const TPLS = [
       const K = KEY[s.key], u = W / 1080;
       fill(ctx, s.key === 'neutro' ? '#fff' : K.bg, 0, 0, W, H);
       const fg = s.key === 'neutro' ? '#000' : '#fff';
-      drawPanel(ctx, PANEL.display({ w: W - 112 * u, h: 92 * u, label: 'mode', text: 'ficha técnica' }), 56 * u, 70 * u, 1, fg, 3 * u);
+      drawPanel(ctx, PANEL.display({ w: W - 112 * u, h: 92 * u, label: '', text: 'ficha técnica' }), 56 * u, 70 * u, 1, fg, 3 * u);
       const t = title(ctx, s.f.projeto, 56 * u, 300 * u, W - 112 * u, 96 * u, fg);
       const rows = String(s.f.linhas).split('\n').map(l => l.split(':')).filter(x => x[0].trim()).slice(0, 8);
       let y = t.bottom + 110 * u;
@@ -290,64 +282,6 @@ const TPLS = [
     },
   },
   {
-    id: 'post-preset', name: 'Post 4:5 · preset gigante', W: 1080, H: 1350, keys: ['azul', 'vermelho', 'neutro'], arm: false, note: 'kit painel · o botão vira a moldura da peça',
-    fields: { titulo: 'Temporada 2027', info: 'programação completa no site' },
-    draw(ctx, W, H, s, r) {
-      const K = KEY[s.key], u = W / 1080, fg = K.fg;
-      fill(ctx, K.bg, 0, 0, W, H);
-      const pw = W * .94, ph = pw * .62, px = W * .03 + jit(r, W * .02), py = 150 * u;
-      const frame = PANEL.preset({ w: pw, h: ph }).ops[0].p; // só o contorno do botão, como moldura
-      ctx.save(); ctx.translate(px, py); ctx.clip(new Path2D(frame)); ctx.translate(-px, -py);
-      if (s.key === 'neutro') alpha(ctx, 0, 0, W, H, W / 64);
-      logo(ctx, { version: s.key === 'vermelho' ? 'lava' : s.key === 'azul' ? 'branco' : 'preto', dark: K.dark, euler: angle(r, ['ascendente', 'oficial', 'tres4'], 1.6), cx: px + pw * (.5 + jit(r, .06)), cy: py + ph * .5, width: pw * (.9 + r() * .35) });
-      ctx.restore();
-      ctx.save(); ctx.translate(px, py); ctx.strokeStyle = fg; ctx.lineWidth = 5 * u; ctx.lineJoin = 'round'; ctx.stroke(new Path2D(frame)); ctx.restore();
-      const on = Math.floor(r() * 6), bw2 = (W - 112 * u - 5 * 14 * u) / 6;
-      for (let i = 0; i < 6; i++) drawPanel(ctx, PANEL.preset({ w: bw2, h: bw2 * .55, n: String(i + 1), on: i === on }), 56 * u + i * (bw2 + 14 * u), py + ph + 50 * u, 1, fg, 2.6 * u);
-      title(ctx, s.f.titulo, 56 * u, H - 120 * u, W - 112 * u, 110 * u, fg, { anchor: 'bottom' });
-      mono(ctx, s.f.info, 56 * u, H - 56 * u, 22 * u, fg);
-      mono(ctx, 'GELO', 56 * u, 90 * u, 24 * u, fg, { weight: 600 });
-      mono(ctx, 'gelohub.com.br', W - 56 * u, 90 * u, 22 * u, fg, { align: 'right' });
-    },
-  },
-  {
-    id: 'post-eq', name: 'Post 1:1 · equalizador', W: 1080, H: 1080, keys: ['vermelho', 'azul', 'neutro'], arm: false, note: 'kit painel · o EQ como campo; no vermelho, o logo é recorte de lava',
-    fields: { titulo: 'Programação de inverno', info: 'jun · jul · ago' },
-    draw(ctx, W, H, s, r) {
-      const K = KEY[s.key], u = W / 1080, fg = s.key === 'neutro' ? '#000' : '#fff';
-      fill(ctx, s.key === 'neutro' ? '#fff' : K.bg, 0, 0, W, H);
-      drawPanel(ctx, PANEL.eq({ w: W + 40 * u, h: H * .78, bars: 10 + Math.floor(r() * 8), segs: 9 + Math.floor(r() * 5), seed: Math.floor(r() * 9999) + 1 }), -20 * u, H * .04, 1, fg, 3.2 * u);
-      logo(ctx, { version: s.key === 'vermelho' ? 'lava' : s.key === 'azul' ? 'branco' : 'preto', dark: K.dark, euler: angle(r, ['ascendente', 'oficial', 'tres4'], 1.6), cx: W * (.5 + jit(r, .1)), cy: H * (.45 + jit(r, .06)), width: W * (1.05 + r() * .35) });
-      fill(ctx, s.key === 'neutro' ? '#fff' : K.bg, 0, H * .82, W, H * .18);
-      mono(ctx, s.f.info, 56 * u, H - 160 * u, 20 * u, fg);
-      title(ctx, s.f.titulo, 56 * u, H - 86 * u, W - 112 * u, 60 * u, fg, { anchor: 'bottom', weight: 700 });
-      mono(ctx, 'GELO · gelohub.com.br', 56 * u, H - 40 * u, 18 * u, fg);
-    },
-  },
-  {
-    id: 'cartaz-moldura', name: 'Cartaz A3 · moldura', W: 1240, H: 1754, keys: ['vermelho', 'azul', 'neutro'], arm: true, note: 'kit painel · a moldura do aparelho, gigante e inclinada',
-    fields: { titulo: 'Mostra de processos', data: '17.05', hora: '16h', local: 'Centro · SP' },
-    draw(ctx, W, H, s, r) {
-      const K = KEY[s.key], u = W / 1080, fg = K.fg;
-      fill(ctx, K.bg, 0, 0, W, H);
-      const fw = W * (1.22 + r() * .2), fh = fw * .42, rot = (-9 + jit(r, 4)) * Math.PI / 180, cx = W / 2 + jit(r, W * .04), cy = H * .52;
-      const fp = PANEL.faceplate({ w: fw, h: fh });
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
-      // janela do visor recortada: o logo aparece dentro dela
-      ctx.save(); ctx.beginPath(); ctx.roundRect(-fw / 2 + fw * .16, -fh / 2 + fh * .2, fw * .68, fh * .52, fh * .1); ctx.clip(); ctx.rotate(-rot);
-      if (s.key === 'neutro') alpha(ctx, -W, -H, W * 2, H * 2, W / 64);
-      const L0 = logo(ctx, { version: s.key === 'vermelho' ? 'lava' : s.key === 'azul' ? 'branco' : 'preto', dark: K.dark, euler: angle(r, ['oficial', 'ascendente'], 1.2), cx: 0, cy: 0, width: fw * .62 });
-      ctx.restore();
-      drawPanel(ctx, fp, -fw / 2, -fh / 2, 1, fg, 5 * u);
-      ctx.restore();
-      title(ctx, s.f.titulo, 48 * u, 190 * u, W - 96 * u, 140 * u, fg);
-      drawPanel(ctx, PANEL.display({ w: W - 96 * u, h: 120 * u, label: 'data', text: `${s.f.data} · ${s.f.hora}` }), 48 * u, H - 330 * u, 1, fg, 3 * u);
-      drawPanel(ctx, PANEL.track({ w: W - 96 * u, h: 66 * u, text: s.f.local }), 48 * u, H - 180 * u, 1, fg, 2.6 * u);
-      mono(ctx, 'GELO · gelohub.com.br', 48 * u, H - 50 * u, 18 * u, fg);
-      if (s.arm) { const gx = cx + fw * .3, gy = cy + fh * .5; drawArm(ctx, pick(r, [1, 5]), K.dark ? 'branco' : 'cinza', gx, gy, W, H, W * .8, rot); }
-    },
-  },
-  {
     id: 'serie', name: 'Série de posts 1:1 · ×3', W: 3320, H: 1080, keys: ['serie'], arm: false, wide: true, parts: [[0, 0, 1080, 1080], [1120, 0, 1080, 1080], [2240, 0, 1080, 1080]],
     note: 'numa série, as cores podem se alternar; cada post tem uma só',
     fields: { titulo: 'Desde 2022.', info: 'arte · audiovisual · cultura' },
@@ -359,10 +293,9 @@ const TPLS = [
         ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
         if (bgs[i] === 'alpha') alpha(ctx, x, y, w, h, w / 64); else fill(ctx, C[bgs[i]], x, y, w, h);
         const dark = bgs[i] !== 'alpha';
-        const fg = dark ? '#fff' : '#000';
         logo(ctx, { version: dark ? 'branco' : 'preto', dark, euler: eul, cx, cy, width: lw });
-        if (i === 1) motif(ctx, x - 40, y + 140, w + 80, h - 280, fg, r, 1, pick(r, ['eq', 'knob']));
-        drawPanel(ctx, PANEL.preset({ w: 170, h: 92, n: String(i + 1), on: true }), x + 40, y + 36, 1, fg, 3);
+        const fg = dark ? '#fff' : '#000';
+        mono(ctx, `0${i + 1} / 03`, x + 48, y + 74, 22, fg);
         mono(ctx, 'GELO', x + w - 48, y + 74, 22, fg, { align: 'right', weight: 600 });
         if (i === 0) title(ctx, s.f.titulo, x + 48, y + h - 56, w - 96, 96, fg, { anchor: 'bottom' });
         if (i === 2) mono(ctx, s.f.info, x + 48, y + h - 56, 22, fg);
@@ -397,14 +330,16 @@ const TPLS = [
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080, fg = K.fg;
       fill(ctx, K.bg, 0, 0, W, H);
-      motif(ctx, -W * .05, H * .22, W * 1.1, H * .5, fg, r, u);
       const L = logo(ctx, { version: K.dark ? 'branco' : 'contorno', dark: K.dark, euler: angle(r, ['tres4', 'ascendente', 'oficial'], 1.8), cx: W * (.5 + jit(r, .1)), cy: H * (.47 + jit(r, .05)), width: s.arm ? W * .8 : W * (1.3 + r() * .4) });
       if (s.arm) arm(ctx, L, 'cima', pick(r, [2, 6]), finish(K), W, H);
       title(ctx, s.f.titulo, 48 * u, 170 * u, W - 96 * u, 150 * u, fg);
-      const gy = H - 360 * u;
-      drawPanel(ctx, PANEL.display({ w: W - 96 * u, h: 120 * u, label: 'data', text: `${s.f.data} · ${s.f.hora}` }), 48 * u, gy, 1, fg, 3 * u);
-      drawPanel(ctx, PANEL.track({ w: W - 96 * u, h: 70 * u, text: s.f.local }), 48 * u, gy + 150 * u, 1, fg, 2.6 * u);
-      mono(ctx, 'entrada ' + s.f.entrada, 48 * u, gy + 270 * u, 22 * u, fg);
+      const gy = H - 330 * u, cw = (W - 96 * u) / 2;
+      [['data', s.f.data], ['hora', s.f.hora], ['local', s.f.local], ['entrada', s.f.entrada]].forEach(([k, v], i) => {
+        const x = 48 * u + (i % 2) * cw, y = gy + Math.floor(i / 2) * 140 * u;
+        fill(ctx, fg, x, y, cw - (i % 2 ? 0 : 12 * u), 2 * u);
+        mono(ctx, k, x, y + 40 * u, 18 * u, fg);
+        mono(ctx, v, x, y + 104 * u, 46 * u, fg, { tr: .06 });
+      });
       mono(ctx, 'gelohub.com.br', 48 * u, H - 40 * u, 18 * u, fg);
       mono(ctx, 'GELO · produtora criativa brasileira', W - 48 * u, H - 40 * u, 18 * u, fg, { align: 'right' });
     },
@@ -416,13 +351,12 @@ const TPLS = [
       const K = KEY[s.key], u = W / 1920;
       if (s.key === 'neutro') alpha(ctx, 0, 0, W, H, W / 64); else fill(ctx, K.bg, 0, 0, W, H);
       const fg = s.key === 'neutro' ? '#000' : '#fff';
-      motif(ctx, W * .1, H * .2, W * .8, H * .55, fg, r, u);
       const L = logo(ctx, { version: s.key === 'vermelho' ? 'lava' : ver(K), dark: K.dark, euler: angle(r, ['oficial', 'ascendente']), cx: W * (.5 + jit(r, .05)), cy: H * .47, width: W * (s.arm ? .46 : .58) });
       if (s.arm) { const from = pick(r, ['lado', 'baixo']); arm(ctx, L, from, pick(r, from === 'lado' ? [7, 4] : [1, 5]), finish(K), W, H); }
       ctx.font = `700 34px ${SANS}`; ctx.fillStyle = fg; ctx.fillText('GELO', 64 * u, 82 * u);
-      ['projetos', 'sobre', 'agenda', 'contato'].forEach((t, i) => drawPanel(ctx, PANEL.preset({ w: 130 * u, h: 64 * u, n: String(i + 1), on: i === 0, label: t }), W - 64 * u - (4 - i) * 150 * u, 38 * u, 1, fg, 2.4 * u));
+      ['projetos', 'sobre', 'agenda', 'contato'].forEach((t, i) => mono(ctx, t, W - 64 * u - (3 - i) * 190 * u, 80 * u, 20 * u, fg, { align: 'right' }));
       title(ctx, s.f.titulo, 64 * u, H - 64 * u, W * .45, 64 * u, fg, { anchor: 'bottom', weight: 700 });
-      drawPanel(ctx, PANEL.volume({ w: 300 * u, h: 60 * u, v: 3 + Math.floor(r() * 12) }), W - 364 * u, H - 124 * u, 1, fg, 2.2 * u);
+      mono(ctx, 'role ↓', W - 64 * u, H - 64 * u, 20 * u, fg, { align: 'right' });
     },
   },
   {
@@ -433,10 +367,9 @@ const TPLS = [
       fill(ctx, '#fff', 0, 0, W, H);
       ctx.save(); ctx.beginPath(); ctx.rect(px, 0, W - px, H); ctx.clip();
       if (s.key === 'neutro') alpha(ctx, px, 0, W - px, H, W / 64); else fill(ctx, K.bg, px, 0, W - px, H);
-      motif(ctx, px, 0, W - px, H, s.key === 'neutro' ? '#000' : '#fff', r, u);
       logo(ctx, { version: s.key === 'neutro' ? 'preto' : 'vazado', dark: K.dark, euler: angle(r, ['tres4', 'ascendente', 'oficial'], 1.5), cx: px + (W - px) * (.3 + r() * .4), cy: H * (.5 + jit(r, .15)), width: W * (.75 + r() * .3) });
       ctx.restore();
-      drawPanel(ctx, PANEL.display({ w: 360 * u, h: 76 * u, label: 'slide', text: `${s.f.num} / 12` }), 80 * u, 56 * u, 1, '#000', 2.6 * u);
+      mono(ctx, `${s.f.num} / 12`, 80 * u, 100 * u, 22 * u, '#000');
       mono(ctx, 'GELO · MIV', px - 60 * u, 100 * u, 22 * u, C.c70, { align: 'right' });
       const t = title(ctx, s.f.titulo, 80 * u, 520 * u, px - 160 * u, 104 * u, '#000', { weight: 700 });
       para(ctx, s.f.info, 80 * u, t.bottom + 90 * u, px - 220 * u, 24 * u, C.c70);
@@ -456,9 +389,9 @@ const TPLS = [
       ctx.strokeStyle = C.calpha; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, 1, bw - 2, H - 2);
       title(ctx, s.f.nome, bx + 56, 120, bw - 112, 52, '#000', { weight: 700 });
       mono(ctx, s.f.cargo, bx + 56, 176, 18, C.c70);
-      drawPanel(ctx, PANEL.display({ w: 600, h: 56, label: 'mail', text: s.f.email }), bx + 56, H - 250, 1, '#000', 2.2);
-      drawPanel(ctx, PANEL.display({ w: 600, h: 56, label: 'tel', text: s.f.tel }), bx + 56, H - 180, 1, '#000', 2.2);
-      drawPanel(ctx, PANEL.track({ w: 600, h: 44, text: 'gelohub.com.br' }), bx + 56, H - 100, 1, '#000', 2.2);
+      mono(ctx, s.f.email, bx + 56, H - 120, 18, '#000', { tr: .06 });
+      mono(ctx, s.f.tel, bx + 56, H - 82, 18, '#000', { tr: .06 });
+      mono(ctx, 'gelohub.com.br', bx + 56, H - 44, 18, '#000', { tr: .06 });
       logo(ctx, { version: 'preto', dark: false, euler: E.frontal, cx: bx + bw - 170, cy: H - 96, width: 220 });
     },
   },
