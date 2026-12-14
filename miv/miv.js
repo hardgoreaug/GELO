@@ -189,29 +189,34 @@ const ARMS = {
   // hand: largura da mão em fração da largura da imagem (é a mão que define o tamanho do asset)
   1: { name: 'oferecer', from: 'baixo', tail: [0.12, 0.97], grip: [0.78, 0.30], hand: .45, branco: { tail: [0.10, 0.98], grip: [0.78, 0.25] } },
   2: { name: 'descer',   from: 'cima',  tail: [0.17, 0.00], grip: [0.62, 0.95], hand: .68, branco: { tail: [0.14, 0.00], grip: [0.62, 0.97], hand: .7 } },
-  3: { name: 'espiral',  from: 'baixo', at: 'pinca', tail: [0.05, 0.98], grip: [0.80, 0.28], hand: .55, branco: { tail: [0.05, 0.99], grip: [0.78, 0.25] } },
-  4: { name: 'laço',     from: 'baixo', at: 'pinca', tail: [0.06, 0.99], grip: [0.74, 0.28], hand: .62 },
+  3: { name: 'espiral',  from: 'baixo', at: 'pinca', flip: true, tail: [0.05, 0.98], grip: [0.72, 0.25], hand: .55, branco: { tail: [0.05, 0.99], grip: [0.70, 0.24] } },
+  4: { name: 'laço',     from: 'baixo', at: 'pinca', flip: true, tail: [0.06, 0.99], grip: [0.72, 0.27], hand: .62 },
   5: { name: 'onda',     from: 'baixo', tail: [0.92, 0.98], grip: [0.68, 0.30], hand: .45, branco: { tail: [0.32, 0.97], grip: [0.72, 0.36] } },
   6: { name: 'estender', from: 'lado',  tail: [0.98, 0.30], grip: [0.08, 0.45], hand: .30 },
 };
 const ARM_POSES = { baixo: [1, 3, 4, 5], cima: [2], lado: [6] };
 // onde a mão encosta no objeto, conforme de onde o braço vem
 // a mão segura ou quase encosta: palma rente à base, dedos rente ao topo, pinça no canto do O
-const GRIP_AT = { baixo: [600, -240, 150], cima: [470, 200, 110], lado: [835, -10, 120], pinca: [790, -95, 150] }; // pinca: o C dos dedos belisca a borda direita do O
+const GRIP_AT = { baixo: [600, -240, 150], cima: [470, 200, 110], lado: [835, -10, 120], pinca: [818, 55, 150] }; // pinca: o centro do C (entre polegar e indicador) fica na parte de cima da borda direita do O; a mão, espelhada, fica por fora
 const armImgs = {};
 for (const n of Object.keys(ARMS)) for (const f of ['cinza', 'branco']) {
   const im = new Image(); im.src = `img/braco-${f}-${n}.webp`; armImgs[`${f}-${n}`] = im;
 }
 // os renders brancos não têm exatamente o mesmo enquadramento dos cinza: cada cor tem a sua medida
 const armRatio = (n, fin = 'cinza') => { const im = armImgs[`${fin}-${n}`]; return im && im.naturalWidth ? im.naturalHeight / im.naturalWidth : 0.7; };
-const armGeo = (n, fin = 'cinza') => ({ ...ARMS[n], ...(fin === 'branco' ? ARMS[n].branco : null) });
+// flip: a pose é desenhada espelhada (o C do belisco abre para o logo); as medidas viram x -> 1 - x
+const armGeo = (n, fin = 'cinza') => {
+  const g = { ...ARMS[n], ...(fin === 'branco' ? ARMS[n].branco : null) };
+  if (g.flip) { g.tail = [1 - g.tail[0], g.tail[1]]; g.grip = [1 - g.grip[0], g.grip[1]]; }
+  return g;
+};
 
 // Acha escala e giro que levam a mão até o alvo e jogam a ponta do braço para fora do quadro.
 // handPx = largura da mão na tela. A escala só cresce um pouco além disso: a mão nunca fica gigante.
 function armFit(n, gx, gy, W, H, handPx, r0 = 0, fin = 'cinza') {
   const a = armGeo(n, fin), k = armRatio(n, fin), s0 = handPx / a.hand, sMax = s0 * 1.45;
   const ty = a.tail[1] * k, gyI = a.grip[1] * k, dX = a.tail[0] - a.grip[0], dY = ty - gyI;
-  const P = { baixo: [-.25, 1], cima: [.1, -1], lado: [1, .15] }[a.from], pl = Math.hypot(...P);
+  const P = a.at === 'pinca' ? [.3, 1] : { baixo: [-.25, 1], cima: [.1, -1], lado: [1, .15] }[a.from], pl = Math.hypot(...P);
   let best = null;
   for (let deg = -64; deg <= 64; deg += 4) {
     const r = r0 + deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
@@ -256,7 +261,7 @@ function makeArm(img, view) {
     const ox = g.x + fit.dx * fit.s * back, oy = g.y + fit.dy * fit.s * back;
     img.style.width = fit.s + 'px';
     img.style.transformOrigin = '0 0';
-    img.style.transform = `translate(${ox}px, ${oy}px) rotate(${fit.r}rad) translate(${-A.grip[0] * fit.s}px, ${-A.grip[1] * k * fit.s}px)`;
+    img.style.transform = `translate(${ox}px, ${oy}px) rotate(${fit.r}rad) translate(${-A.grip[0] * fit.s}px, ${-A.grip[1] * k * fit.s}px)` + (A.flip ? ` translate(${fit.s}px, 0) scaleX(-1)` : '');
     img.style.opacity = Math.min(1, a.p * 2);
   };
   return a;
@@ -268,7 +273,9 @@ function drawArm(ctx, n, finish, gx, gy, W, H, handPx, r0 = 0) {
   if (!fit.fora) return false; // não alcança a borda: não desenha um braço cortado
   ctx.save(); ctx.translate(gx, gy); ctx.rotate(fit.r);
   ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = handPx * .1; ctx.shadowOffsetY = handPx * .07;
-  ctx.drawImage(im, -A.grip[0] * fit.s, -A.grip[1] * k * fit.s, fit.s, fit.s * k);
+  ctx.translate(-A.grip[0] * fit.s, -A.grip[1] * k * fit.s);
+  if (A.flip) { ctx.translate(fit.s, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(im, 0, 0, fit.s, fit.s * k);
   ctx.restore();
   return true;
 }
