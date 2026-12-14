@@ -6,8 +6,6 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
-// Quando os vídeos de lava chegarem: coloque o arquivo em miv/video/ e troque null por 'video/lava.mp4'.
-const LAVA_VIDEO = null;
 
 // ---------- geometria do logo ----------
 const SHAPES = [[[699.7,-167.5],[747.1,-120.7],[794.5,-74.0],[794.5,0.5],[794.6,75.0],[747.8,121.2],[701.0,167.5],[497.6,167.5],[450.1,120.4],[402.5,73.3],[402.5,-75.0],[449.6,-121.3],[496.7,-167.5]],[[-543.0,-166.5],[-503.0,-126.5],[-501.8,-126.5],[-468.3,-162.5],[-411.5,-162.5],[-411.5,36.5],[-608.5,36.5],[-608.5,-46.8],[-564.0,-46.0],[-519.5,-45.3],[-519.5,-69.5],[-651.0,-69.3],[-680.5,-37.7],[-680.5,0.1],[-680.4,38.0],[-652.0,67.6],[-580.8,67.5],[-509.6,67.5],[-486.1,46.5],[-485.0,46.5],[-409.3,122.2],[-428.0,140.2],[-441.5,152.8],[-454.9,165.5],[-704.0,165.5],[-794.5,75.0],[-794.5,-75.0],[-703.0,-166.5]],[[-28.5,-162.5],[-28.5,-73.5],[-201.5,-73.5],[-201.5,-47.5],[-50.5,-47.5],[-50.5,49.5],[-201.5,49.5],[-201.5,73.5],[-30.5,73.5],[-30.5,162.5],[-315.5,162.5],[-315.5,-162.5]],[[346.5,-162.5],[346.5,-43.5],[184.5,-43.5],[184.5,162.5],[59.5,162.5],[59.5,-162.5]],[[553.0,-50.5],[532.5,-30.0],[532.5,30.0],[553.0,50.5],[643.7,50.5],[665.5,30.2],[665.5,-31.3],[644.7,-50.5]]];
@@ -257,26 +255,17 @@ function drawArm(ctx, n, finish, gx, gy, W, H, s0, r0 = 0) {
 }
 
 // ---------- lava ----------
-// Foto (ou vídeo, se LAVA_VIDEO estiver definido) usada como fundo, faixa e máscara do objeto.
+// Foto de lava usada como fundo, faixa e máscara do objeto.
 const LAVA_SRC = 'img/lava.jpg';
-let lavaVideo = null;
-const lavaTex = (() => {
-  if (LAVA_VIDEO) {
-    lavaVideo = Object.assign(document.createElement('video'), { src: LAVA_VIDEO, muted: true, loop: true, autoplay: true, playsInline: true });
-    lavaVideo.play().catch(() => {});
-    return new THREE.VideoTexture(lavaVideo);
-  }
-  return new THREE.TextureLoader().load(LAVA_SRC, t => { lavaAsp.value = t.image.width / t.image.height; });
-})();
+const lavaTex = new THREE.TextureLoader().load(LAVA_SRC, t => { lavaAsp.value = t.image.width / t.image.height; });
 lavaTex.colorSpace = THREE.SRGBColorSpace;
 lavaTex.wrapS = lavaTex.wrapT = THREE.ClampToEdgeWrapping;
 const lavaAsp = { value: 1.5 };
-if (lavaVideo) lavaVideo.addEventListener('loadedmetadata', () => { lavaAsp.value = lavaVideo.videoWidth / lavaVideo.videoHeight; });
-const lavaReady = LAVA_VIDEO ? Promise.resolve() : new Promise(res => { const i = new Image(); i.onload = i.onerror = res; i.src = LAVA_SRC; });
+const lavaReady = new Promise(res => { const i = new Image(); i.onload = i.onerror = res; i.src = LAVA_SRC; });
 const lavaTime = { value: 0 };
 
 // máscara: o objeto 3D é só um recorte. Nenhuma luz ou sombra nele: a silhueta abre uma janela
-// para a lava (vídeo em loop), que fica parada na tela enquanto o objeto gira por cima.
+// para a lava, que fica parada na tela enquanto o objeto gira por cima.
 function makeLavaMat() {
   return new THREE.ShaderMaterial({
     uniforms: { uTex: { value: lavaTex }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: lavaTime, uAsp: lavaAsp },
