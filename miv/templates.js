@@ -236,7 +236,7 @@ const TPLS = [
   },
   {
     id: 'playlist', name: 'Capa de playlist 1:1', W: 1080, H: 1080, keys: ['vermelho', 'azul', 'neutro'], arm: false, note: 'kit painel',
-    fields: { titulo: 'Trilha da forminha', vol: 'vol. 01' },
+    fields: { titulo: 'Ponto de fusão', vol: 'vol. 01' },
     draw(ctx, W, H, s, r) {
       const K = KEY[s.key], u = W / 1080;
       if (s.key === 'neutro') alpha(ctx, 0, 0, W, H, W / 64); else fill(ctx, K.bg, 0, 0, W, H);
