@@ -103,11 +103,14 @@ function logo(ctx, { version, dark, euler, cx, cy, width }) {
   ctx.drawImage(sp.img, ox, oy);
   const grips = {}; for (const [k, [gx, gy]] of Object.entries(sp.grips)) grips[k] = [gx + ox, gy + oy];
   if (main && CUR.armFrom !== 'off') {
-    const fam = ARM_POSES[CUR.armFrom], pose = fam.includes(+CUR.armPose) ? +CUR.armPose : pick(rng(CUR.seed + 5), fam);
-    const cor = CUR.armCor === 'auto' ? (dark ? 'branco' : 'cinza') : CUR.armCor;
-    const [gx, gy] = grips[ARMS[pose].at || CUR.armFrom];
-    // o braço tem tamanho próprio: não cresce junto com um logo gigante
-    drawArm(ctx, pose, cor, gx, gy, cw, ctx.canvas.height, Math.min(width * .34, cw * .26), sp.baseline);
+    const fam = ARM_POSES[CUR.armFrom], cor = CUR.armCor === 'auto' ? (dark ? 'branco' : 'cinza') : CUR.armCor;
+    // pose escolhida, ou as da mesma direção em ordem sorteada: entra a primeira que alcança a borda
+    const r5 = rng(CUR.seed + 5), poses = fam.includes(+CUR.armPose) ? [+CUR.armPose] : [...fam].sort(() => r5() - .5);
+    for (const pose of poses) {
+      const [gx, gy] = grips[ARMS[pose].at || CUR.armFrom];
+      // o braço tem tamanho próprio (pela mão): não cresce junto com um logo gigante
+      if (drawArm(ctx, pose, cor, gx, gy, cw, ctx.canvas.height, Math.min(width * .34, cw * .26), sp.baseline)) break;
+    }
   }
   return { grips, baseline: sp.baseline, width };
 }

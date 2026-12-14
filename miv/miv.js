@@ -224,9 +224,9 @@ function armFit(n, gx, gy, W, H, handPx, r0 = 0, fin = 'cinza') {
     const sc = Math.min(sMax, Math.max(s0, t)), fora = t <= sMax;
     const dl = Math.hypot(dx, dy), align = (dx * P[0] + dy * P[1]) / (dl * pl); // o braço vem do lado certo
     const cost = sc / s0 + Math.abs(deg) / 70 + (1 - align) * 0.9 + (fora ? 0 : 5);
-    if (!best || cost < best.cost) best = { s: sc, r, cost, dx, dy };
+    if (!best || cost < best.cost) best = { s: sc, r, cost, dx, dy, fora };
   }
-  return best || { s: s0, r: r0, dx: 0, dy: 1 };
+  return best || { s: s0, r: r0, dx: 0, dy: 1, fora: false };
 }
 
 function makeArm(img, view) {
@@ -234,15 +234,18 @@ function makeArm(img, view) {
   const src = () => `img/braco-${a.finish}-${a.pose}.webp`;
   a.set = (pose, finish) => { a.pose = pose; a.finish = finish; if (!img.src.endsWith(src())) img.src = src(); };
   a.tick = dt => {
-    // o braço acompanha o logo enquanto ele gira; some só se o logo ficar de costas
-    const show = a.on && a.want && view.legible();
-    a.p += ((show ? 1 : 0) - a.p) * Math.min(1, dt * (show ? 1.8 : 5));
-    if (a.p < 0.005) { img.style.opacity = 0; return; }
     const A = armGeo(a.pose, a.finish), k = armRatio(a.pose, a.finish);
     const left = view.project(-794, -167.5, 145), right = view.project(794, -167.5, 145);
     const lw = Math.hypot(right.x - left.x, right.y - left.y);
     const g = view.project(...GRIP_AT[A.at || A.from]);
     const raw = armFit(a.pose, g.x, g.y, view.w, view.h, lw * .34, Math.atan2(right.y - left.y, right.x - left.x), a.finish);
+    // o braço acompanha o logo enquanto ele gira. Ele some se o logo ficar de costas ou se,
+    // nesse ângulo, a ponta não alcançar a borda: o braço nunca aparece cortado no quadro.
+    const want = a.on && a.want && view.legible();
+    if (a.onReach) a.onReach(!want || raw.fora);
+    const show = want && raw.fora;
+    a.p += ((show ? 1 : 0) - a.p) * Math.min(1, dt * (show ? 1.8 : 7));
+    if (a.p < 0.005) { img.style.opacity = 0; a.fs = null; return; }
     // suaviza escala e giro para o braço não pular entre soluções enquanto o logo se move
     if (a.fs == null || a.lastPose !== a.pose + a.finish) { a.fs = raw.s; a.fr = raw.r; a.lastPose = a.pose + a.finish; }
     const kf = Math.min(1, dt * 9); a.fs += (raw.s - a.fs) * kf;
@@ -262,10 +265,12 @@ function makeArm(img, view) {
 function drawArm(ctx, n, finish, gx, gy, W, H, handPx, r0 = 0) {
   const im = armImgs[`${finish}-${n}`]; if (!im || !im.naturalWidth) return;
   const A = armGeo(n, finish), k = armRatio(n, finish), fit = armFit(n, gx, gy, W, H, handPx, r0, finish);
+  if (!fit.fora) return false; // não alcança a borda: não desenha um braço cortado
   ctx.save(); ctx.translate(gx, gy); ctx.rotate(fit.r);
   ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = handPx * .1; ctx.shadowOffsetY = handPx * .07;
   ctx.drawImage(im, -A.grip[0] * fit.s, -A.grip[1] * k * fit.s, fit.s, fit.s * k);
   ctx.restore();
+  return true;
 }
 
 // ---------- lava ----------
@@ -370,6 +375,13 @@ hero.setVersion('branco', true);
 const stage = $('#stage');
 const play = makeView($('#play'), { fill: .6, fillM: .84, lift: 20, liftM: 30, onDrag: () => { setChip('#ang-chips', 'livre'); $('#stage-hint').classList.add('gone'); }, homePose: () => state.pose });
 const playArm = makeArm($('#play-arm'), play);
+const HINT = 'arraste para girar · toque duplo volta à pose oficial';
+let lastReach = true;
+playArm.onReach = ok => {
+  if (ok === lastReach) return; lastReach = ok;
+  const h = $('#stage-hint'); h.classList.remove('gone');
+  h.textContent = ok ? HINT : 'nesse ângulo o braço não alcança a borda · tente outra pose ou ângulo';
+};
 const state = { version: 'preto', bg: 'nevoa', pose: 'oficial', arm: 'off', armPose: 1, armCor: 'auto' };
 
 function setChip(sel, val) { $$(sel + ' button').forEach(b => b.classList.toggle('on', Object.values(b.dataset)[0] === val)); }
