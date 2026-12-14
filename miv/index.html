@@ -113,6 +113,10 @@
           <button data-arm="lado">do lado</button>
           <button data-arm="off" class="on">sem braço</button>
         </div>
+        <div id="arm-extra" hidden>
+          <div class="chips arm-sub" id="arm-pose" aria-label="Pose do braço"></div>
+          <div class="chips arm-sub" id="arm-cor" aria-label="Cor do braço"><button data-ac="auto" class="on">cor auto</button><button data-ac="cinza">cinza</button><button data-ac="branco">branco</button></div>
+        </div>
       </fieldset>
       <p class="warn mono" id="warn" hidden></p>
       <div class="export">
@@ -287,13 +291,18 @@
     <div class="body">
       <h3>Braços</h3>
       <p>Um recurso de movimento, não uma parte da marca. Quando entram, vêm sempre de algum lugar: o braço atravessa a borda do quadro e nunca vemos o dono dele.</p>
-      <p class="mono small dim">Cinza sobre fundo claro, branco sobre cor ou preto.</p>
+      <p class="mono small dim">Seis poses, cada uma em cinza e em branco. No automático, cinza sobre fundo claro e branco sobre cor ou preto; dá para trocar quando a peça pedir.</p>
     </div>
   </div>
   <div class="chips pose-bg" id="pose-bg">
-    <button data-pb="nevoa" class="on">névoa · cinza</button>
-    <button data-pb="azul">azul · branco</button>
-    <button data-pb="vermelho">vermelho · branco</button>
+    <button data-pb="nevoa" class="on">névoa</button>
+    <button data-pb="azul">azul</button>
+    <button data-pb="vermelho">vermelho</button>
+    <button data-pb="preto">preto</button>
+    <span class="chips-gap"></span>
+    <button data-pc="auto" class="on">cor auto</button>
+    <button data-pc="cinza">cinza</button>
+    <button data-pc="branco">branco</button>
   </div>
   <div class="poses" id="poses"></div>
   <div class="grid2 asset-painel">
