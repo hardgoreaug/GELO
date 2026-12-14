@@ -1,4 +1,4 @@
-// GELO · MIV — fase 1
+// GELO · MIV · fase 1
 // Um só objeto 3D (a geometria vem da página do logo interativo, na raiz do repositório),
 // usado na capa, no playground, nas miniaturas e nas exportações.
 import * as THREE from 'three';

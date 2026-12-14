@@ -1,4 +1,4 @@
-/* GELO · MIV — fase 1
+/* GELO · MIV · fase 1
    Cores: uma principal por vez (Azul Gelo ou Vermelho Brasa) + neutras.
    Tipografia: Geist (texto) + Geist Mono (apoio). */
 
@@ -189,7 +189,7 @@ table.mono td{font-size:11px}
 .calor .lead{max-width:18ch}
 .rules{margin:26px 0;padding:0;list-style:none;display:grid;gap:10px;max-width:62ch}
 .rules li{padding-left:28px;position:relative}
-.rules li::before{content:"—";position:absolute;left:0}
+.rules li::before{content:"·";position:absolute;left:6px}
 
 /* braços ---------------------------------------------------------- */
 .poses{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:48px 0 14px}
