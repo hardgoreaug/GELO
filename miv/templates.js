@@ -1,4 +1,4 @@
-// GELO · MIV — aplicações (templates experimentais)
+// GELO · MIV · aplicações (templates experimentais)
 // Cada peça é desenhada num canvas 2D: dá para editar o texto, trocar a cor-chave,
 // ligar o braço, remixar a composição e baixar em PNG no tamanho real.
 import * as THREE from 'three';
@@ -296,7 +296,7 @@ const TPLS = [
       title(ctx, s.f.nome, ax + 44, 680, aw - 88, 58, fg, { weight: 700 });
       const fn = String(s.f.funcao).trim().toLowerCase(), pw = (aw - 88 - 3 * 14) / 4;
       roles.forEach((ro, i) => drawPanel(ctx, PANEL.preset({ w: pw, h: pw * .55, n: String(i + 1), on: ro === fn, label: ro }), ax + 44 + i * (pw + 14), 820, 1, fg, 2.6));
-      drawPanel(ctx, PANEL.display({ w: aw - 88, h: 64, label: 'acesso', text: fn || '—' }), ax + 44, 960, 1, fg, 2.6);
+      drawPanel(ctx, PANEL.display({ w: aw - 88, h: 64, label: 'acesso', text: fn || 'função' }), ax + 44, 960, 1, fg, 2.6);
       ctx.restore();
       ctx.strokeStyle = C.calpha; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, 1, bw - 2, H - 2);
       fill(ctx, '#000', bx + bw / 2 - 70, 40, 140, 26);
@@ -470,7 +470,7 @@ const cards = TPLS.map((T, i) => {
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { st.key = b.dataset.k; el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); syncLava(); later(); }
-    else if ('lava' in b.dataset) { if (b.disabled) return; st.lava = !st.lava; b.classList.toggle('on', st.lava); b.textContent = st.lava ? '− lava' : '+ lava'; later(); }
+    else if ('lava' in b.dataset) { if (b.disabled) return; st.lava = !st.lava; b.classList.toggle('on', st.lava); b.textContent = st.lava ? 'tirar lava' : '+ lava'; later(); }
     else if ('remix' in b.dataset) { st.seed = (Math.random() * 1e9) | 0; later(); }
     else if (b.dataset.mv) { st.mode = b.dataset.mv; el.querySelectorAll('[data-mv]').forEach(x => x.classList.toggle('on', x === b)); }
     else if ('zero' in b.dataset) { st.L = { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }; el.querySelector('[data-size]').value = 100; later(); }

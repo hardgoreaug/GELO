@@ -1,4 +1,4 @@
-// GELO · MIV — kit "painel": formas em outline inspiradas nos sons automotivos dos anos 2000.
+// GELO · MIV · kit de formas: formas em outline inspiradas nos sons automotivos dos anos 2000.
 // Cada forma é uma lista de operações (traço, preenchimento, texto) que vira SVG (para baixar)
 // ou é desenhada num canvas (templates). Só contorno: o único preenchimento é o LED aceso.
 
@@ -58,7 +58,7 @@ export const PANEL = {
     const a = (angle - 90) * Math.PI / 180; ops.push({ p: line(c + R * .18 * Math.cos(a), c + R * .18 * Math.sin(a), c + R * .48 * Math.cos(a), c + R * .48 * Math.sin(a)) });
     return { w: d, h: d, ops };
   },
-  // ←—— CD 05  1'44 ——→
+  // seta com texto no meio
   track({ w = 640, h = 60, text = "CD 05  1'44" } = {}) {
     const y = h / 2, a = h * .22, size = Math.min(h * .55, (w * .66) / (text.length * .72)), tw = text.length * size * .72;
     return { w, h, ops: [
