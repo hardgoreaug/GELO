@@ -21,5 +21,5 @@ O fogo do modo 4 é gerado em tempo real. Para usar uma foto no lugar, coloque u
 
 - Aplicações: 15 peças editáveis (posts, stories, série, perfil, cartaz, site, slide, cartão, folder, lower third, playlist), com cor-chave, remix e exportação em PNG.
 - Kit painel (`miv/panel.js`): formas em contorno no estilo dos sons automotivos dos anos 2000, baixáveis em SVG.
-- Lava: foto provisória em `miv/img/lava.jpg`. O logo pode virar máscara (recorte vazado) para a lava. Para usar o vídeo em loop, coloque o arquivo em `miv/video/` e troque `LAVA_VIDEO` no topo de `miv/miv.js`.
+- Lava: foto em `miv/img/lava.jpg`, usada como fundo, faixa e máscara (o logo vira recorte vazado para a lava).
 - Braços (asset opcional): `miv/img/braco-{cinza|branco}-{1..7}.webp`, renders provisórios. Substitua pelos PNGs finais com o mesmo nome.
