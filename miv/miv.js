@@ -269,7 +269,7 @@ const lavaTex = (() => {
   return new THREE.TextureLoader().load(LAVA_SRC, t => { lavaAsp.value = t.image.width / t.image.height; });
 })();
 lavaTex.colorSpace = THREE.SRGBColorSpace;
-lavaTex.wrapS = lavaTex.wrapT = THREE.MirroredRepeatWrapping;
+lavaTex.wrapS = lavaTex.wrapT = THREE.ClampToEdgeWrapping;
 const lavaAsp = { value: 1.5 };
 if (lavaVideo) lavaVideo.addEventListener('loadedmetadata', () => { lavaAsp.value = lavaVideo.videoWidth / lavaVideo.videoHeight; });
 const lavaReady = LAVA_VIDEO ? Promise.resolve() : new Promise(res => { const i = new Image(); i.onload = i.onerror = res; i.src = LAVA_SRC; });
@@ -286,10 +286,11 @@ function makeLavaMat() {
       void main(){
         vec2 c = gl_FragCoord.xy/uRes - .5; float a = uRes.x/uRes.y;
         if (a > uAsp) c.y *= uAsp/a; else c.x *= a/uAsp;
-        vec2 uv = c*.92 + .5;
+        // vaivém lento que nunca sai da foto (antes o deslize acumulava e chegava na borda, espelhando a imagem)
         float t = uTime;
-        uv += vec2(t*.006, -t*.002);
-        uv += .005*vec2(sin(uv.y*16. + t*1.1), cos(uv.x*12. - t*.9));
+        vec2 uv = c*.8 + .5 + vec2(sin(t*.05), cos(t*.037))*.08;
+        uv += .004*vec2(sin(uv.y*16. + t*1.1), cos(uv.x*12. - t*.9));
+        uv = clamp(uv, .002, .998);
         vec3 col = texture2D(uTex, uv).rgb;
         gl_FragColor = vec4(col, 1.);
         #include <colorspace_fragment>
