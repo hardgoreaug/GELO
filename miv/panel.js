@@ -79,7 +79,9 @@ export const PANEL = {
   // moldura frontal do aparelho, com janela do visor
   faceplate({ w = 1000, h = 300 } = {}) {
     const r = h * .16, b = h * .06;
-    const outer = `M${r},2Q${w / 2},${-h * .05} ${w - r},2Q${w - 2},2 ${w - 2},${r}L${w - 2},${h - r}Q${w - 2},${h - 2} ${w - r},${h - 2}Q${w / 2},${h + h * .05} ${r},${h - 2}Q2,${h - 2} 2,${h - r}L2,${r}Q2,2 ${r},2Z`;
+    // topo e base levemente abaulados, sempre dentro do enquadramento (o pico da curva fica em y = 2)
+    const c = 4 - b, cb = h - 4 + b;
+    const outer = `M${r},${b}Q${w / 2},${c} ${w - r},${b}Q${w - 2},${b} ${w - 2},${b + r}L${w - 2},${h - b - r}Q${w - 2},${h - b} ${w - r},${h - b}Q${w / 2},${cb} ${r},${h - b}Q2,${h - b} 2,${h - b - r}L2,${b + r}Q2,${b} ${r},${b}Z`;
     return { w, h, ops: [
       { p: outer },
       { p: rrect(w * .16, h * .2, w * .68, h * .52, [h * .1, h * .1, h * .1, h * .1]) },
