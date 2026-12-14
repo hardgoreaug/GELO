@@ -468,7 +468,16 @@ const cards = TPLS.map((T, i) => {
     else { qa.setFromAxisAngle(AY, dx * .012); qb.setFromAxisAngle(AX, dy * .012); st.L.q.premultiply(qa).premultiply(qb).normalize(); }
     later();
   });
-  const up = () => { last = null; cv.classList.remove('grab'); };
+  // regra do manual: o logo nunca fica ilegível. Se soltar de costas, de lado ou de cabeça para baixo, ele volta.
+  const OFQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(...E.oficial)), _t = new THREE.Quaternion(), _f = new THREE.Vector3(), _u = new THREE.Vector3();
+  const legible = () => { _t.copy(st.L.q).multiply(OFQ); _f.set(0, 0, 1).applyQuaternion(_t); _u.set(0, 1, 0).applyQuaternion(_t); return _f.z > .45 && _u.y > .6; };
+  const settle = () => {
+    if (legible()) return;
+    const from = st.L.q.clone(), to = new THREE.Quaternion(), t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 520), e = 1 - Math.pow(1 - k, 3); st.L.q.slerpQuaternions(from, to, e); draw(); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  const up = () => { if (!last) return; last = null; cv.classList.remove('grab'); settle(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   return { draw, el, T };
 });
