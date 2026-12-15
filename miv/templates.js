@@ -334,23 +334,44 @@ const TPLS = [
     },
   },
   {
-    id: 'perfil', name: 'Avatar + capas de destaque', W: 1800, H: 600, keys: ['azul', 'vermelho', 'neutro'], wide: true,
+    id: 'perfil', name: 'Avatar + capas de destaque', W: 1800, H: 600, keys: ['azul', 'vermelho', 'neutro'], wide: true, sizeLabel: '5 imagens · 1080 × 1080',
+    note: 'baixa 5 PNG quadrados de 1080 px: o Instagram recorta o círculo',
     fields: { destaques: 'projetos, agenda, bastidores, contato' },
-    draw(ctx, W, H, s, r) {
-      const K = KEY[s.key];
-      fill(ctx, '#fff', 0, 0, W, H);
-      const circ = (cx, cy, d, bg, fn) => { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.clip(); bg(); fn(); ctx.restore(); ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.strokeStyle = C.calpha; ctx.lineWidth = 2; ctx.stroke(); };
-      const D = 400, ax = 260, ay = 270;
-      circ(ax, ay, D, () => fill(ctx, K.bg, 0, 0, W, H), () => logo(ctx, { version: ver(K), dark: K.dark, euler: E.frontal, cx: ax, cy: ay + 6, width: D * .82 }));
-      mono(ctx, 'avatar', ax, ay + D / 2 + 56, 18, '#000', { align: 'center' });
-      const labels = s.f.destaques.split(',').map(t => t.trim()).slice(0, 4);
-      const letterX = [-605, -172, 202, 598], bgs = [K.bg, '#000', 'alpha', K.bg], d = 280, eul = angle(r, ['frontal'], .8);
+    // cada círculo é uma imagem quadrada: paint(ctx, cx, cy, d) desenha o conteúdo de um quadrado de lado d
+    items(s, r) {
+      const K = KEY[s.key], labels = s.f.destaques.split(',').map(t => t.trim()).slice(0, 4);
+      const out = [{ label: 'avatar', cx: 260, cy: 270, d: 400, paint: (ctx, cx, cy, d) => {
+        fill(ctx, K.bg, cx - d / 2, cy - d / 2, d, d);
+        logo(ctx, { version: ver(K), dark: K.dark, euler: E.frontal, cx, cy: cy + d * .015, width: d * .82 });
+      } }];
+      const letterX = [-605, -172, 202, 598], bgs = [K.bg, '#000', 'alpha', K.bg], eul = angle(r, ['frontal'], .8);
       letterX.forEach((lx, i) => {
-        const cx = 640 + i * 300, cy = 270, lw = d * 3.9;
         const dark = bgs[i] !== 'alpha' && !(bgs[i] === K.bg && !K.dark);
-        circ(cx, cy, d, () => bgs[i] === 'alpha' ? alpha(ctx, cx - d / 2, cy - d / 2, d, d, d / 16) : fill(ctx, bgs[i], 0, 0, W, H),
-          () => logo(ctx, { version: dark ? 'branco' : 'preto', dark, euler: eul, cx: cx - lx / 1588 * lw * .95, cy: cy + 8, width: lw }));
-        mono(ctx, labels[i] || '', cx, cy + d / 2 + 56, 18, '#000', { align: 'center' });
+        out.push({ label: labels[i] || `destaque ${i + 1}`, cx: 640 + i * 300, cy: 270, d: 280, paint: (ctx, cx, cy, d) => {
+          if (bgs[i] === 'alpha') alpha(ctx, cx - d / 2, cy - d / 2, d, d, d / 16); else fill(ctx, bgs[i], cx - d / 2, cy - d / 2, d, d);
+          const lw = d * 3.9;
+          logo(ctx, { version: dark ? 'branco' : 'preto', dark, euler: eul, cx: cx - lx / 1588 * lw * .95, cy: cy + d * .03, width: lw });
+        } });
+      });
+      return out;
+    },
+    draw(ctx, W, H, s, r) {
+      fill(ctx, '#fff', 0, 0, W, H);
+      for (const it of this.items(s, r)) {
+        ctx.save(); ctx.beginPath(); ctx.arc(it.cx, it.cy, it.d / 2, 0, Math.PI * 2); ctx.clip(); it.paint(ctx, it.cx, it.cy, it.d); ctx.restore();
+        ctx.beginPath(); ctx.arc(it.cx, it.cy, it.d / 2, 0, Math.PI * 2); ctx.strokeStyle = C.calpha; ctx.lineWidth = 2; ctx.stroke();
+        mono(ctx, it.label, it.cx, it.cy + it.d / 2 + 56, 18, '#000', { align: 'center' });
+      }
+    },
+    // exporta cada círculo como um quadrado inteiro de 1080 px, com o mesmo ajuste de logo da prévia
+    exportSquares(st) {
+      const S = 1080, items = this.items(st, rng(st.seed));
+      return items.map((it, i) => {
+        const c = Object.assign(document.createElement('canvas'), { width: S, height: S }), k = this.W / it.d;
+        CUR = { ...st, _done: i > 0, L: { ...st.L, dx: st.L.dx * k, dy: st.L.dy * k } };
+        this.items(st, rng(st.seed))[i].paint(c.getContext('2d'), S / 2, S / 2, S);
+        CUR = null;
+        return { c, label: it.label };
       });
     },
   },
@@ -449,7 +470,7 @@ const cards = TPLS.map((T, i) => {
   const el = document.createElement('article');
   el.className = 'tpl' + (T.wide ? ' wide' : '');
   el.innerHTML = `
-    <header><b>${T.name}</b><span class="mono">${T.W} × ${T.H}${T.parts ? ' · ' + T.parts.length + ' peças' : ''}</span></header>
+    <header><b>${T.name}</b><span class="mono">${T.sizeLabel || `${T.W} × ${T.H}${T.parts ? ' · ' + T.parts.length + ' peças' : ''}`}</span></header>
     <div class="tpl-cv"><canvas width="${T.W}" height="${T.H}" aria-label="${T.name}"></canvas></div>
     <div class="tpl-ctl">
       <div class="chips keys">${T.keys.map(k => `<button data-k="${k}" class="${k === st.key ? 'on' : ''}">${LABEL[k]}</button>`).join('')}</div>
@@ -522,6 +543,7 @@ function download(c, name) { const a = document.createElement('a'); a.download =
 function exportCard(T, cv, st) {
   const base = `gelo-${T.id}-${st.key}`;
   if (T.transparent) { const c = Object.assign(document.createElement('canvas'), { width: T.W, height: T.H }); const ex = { ...st, exporting: true, _done: false }; CUR = ex; T.draw(c.getContext('2d'), T.W, T.H, ex, rng(st.seed)); CUR = null; download(c, base + '.png'); toast('PNG transparente exportado'); return; }
+  if (T.exportSquares) { T.exportSquares(st).forEach(({ c, label }, i) => setTimeout(() => download(c, `${base}-${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`), 250 * i)); toast('5 PNG quadrados exportados'); return; }
   if (!T.parts) download(cv, base + '.png');
   else T.parts.forEach(([x, y, w, h], i) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h); download(c, `${base}-${i + 1}.png`); });
   toast('PNG exportado');
