@@ -87,6 +87,8 @@ function shapeLayer(ctx, kind, cx, cy, width, fg, cw) {
 let CUR = null;
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 function logo(ctx, { version, dark, euler, cx, cy, width }) {
+  // guarda a pose de partida do logo principal: a regra de legibilidade parte dela, não da pose oficial
+  if (CUR && !CUR._done) CUR._base = euler.slice();
   const A = CUR && CUR.L;
   if (A) {
     _q.setFromEuler(_e.set(...euler)).premultiply(A.q); _e.setFromQuaternion(_q);
@@ -535,8 +537,8 @@ const cards = TPLS.map((T, i) => {
     later();
   });
   // regra do manual: o logo nunca fica ilegível. Se soltar de costas, de lado ou de cabeça para baixo, ele volta.
-  const OFQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(...E.oficial)), _t = new THREE.Quaternion(), _f = new THREE.Vector3(), _u = new THREE.Vector3();
-  const legible = () => { _t.copy(st.L.q).multiply(OFQ); _f.set(0, 0, 1).applyQuaternion(_t); _u.set(0, 1, 0).applyQuaternion(_t); return _f.z > .45 && _u.y > .6; };
+  const OFQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(...E.oficial)), _bq = new THREE.Quaternion(), _t = new THREE.Quaternion(), _f = new THREE.Vector3(), _u = new THREE.Vector3();
+  const legible = () => { const base = st._base ? _bq.setFromEuler(new THREE.Euler(...st._base)) : OFQ; _t.copy(st.L.q).multiply(base); _f.set(0, 0, 1).applyQuaternion(_t); _u.set(0, 1, 0).applyQuaternion(_t); return _f.z > .45 && _u.y > .6; };
   const settle = () => {
     if (legible()) return;
     const from = st.L.q.clone(), to = new THREE.Quaternion(), t0 = performance.now();
