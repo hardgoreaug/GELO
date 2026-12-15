@@ -2,7 +2,7 @@
 // Cada peça é desenhada num canvas 2D: dá para editar o texto, trocar a cor-chave,
 // ligar o braço, remixar a composição e baixar em PNG no tamanho real.
 import * as THREE from 'three';
-import { logoSprite, drawArm, ARMS, ARM_POSES, armImgs, LAVA_SRC, lavaReady, loadImg, toast } from './miv.js';
+import { logoSprite, drawArm, ARMS, ARM_POSES, ENTRADAS, entradaDe, armPlan, armImgs, LAVA_SRC, lavaReady, loadImg, toast } from './miv.js';
 import { PANEL, drawPanel, shift } from './panel.js';
 
 const C = { azul: '#1801AB', vermelho: '#E2231A', nevoa: '#EEEEEE', calpha: '#D3D3D3', c70: '#5C5C5C' };
@@ -97,19 +97,22 @@ function logo(ctx, { version, dark, euler, cx, cy, width }) {
   const main = CUR && !CUR._done; if (CUR) CUR._done = true;
   const fg = dark ? '#fff' : '#000', cw = ctx.canvas.width;
   if (main && CUR.lava && CUR.key !== 'azul') lava(ctx, 0, cy - width * .2, cw, width * .4, rng(CUR.seed + 11));
-  if (main && CUR.shape !== 'off') shapeLayer(ctx, CUR.shape, cx, cy, width, fg, cw);
+  // a forma acompanha o logo, com posição e tamanho próprios ajustáveis (modo forma + controle de tamanho)
+  if (main && CUR.shape !== 'off') { const F = CUR.F || { dx: 0, dy: 0, s: 1 }; shapeLayer(ctx, CUR.shape, cx + F.dx * cw, cy + F.dy * cw, width * F.s, fg, cw); }
   const sp = logoSprite(version, dark, euler, width);
   const ox = cx - sp.W / 2, oy = cy - sp.H / 2;
   ctx.drawImage(sp.img, ox, oy);
   const grips = {}; for (const [k, [gx, gy]] of Object.entries(sp.grips)) grips[k] = [gx + ox, gy + oy];
   if (main && CUR.armFrom !== 'off') {
-    const fam = ARM_POSES[CUR.armFrom], cor = CUR.armCor === 'auto' ? (dark ? 'branco' : 'cinza') : CUR.armCor;
-    // pose escolhida, ou as da mesma direção em ordem sorteada: entra a primeira que alcança a borda
+    const ent = ENTRADAS[CUR.armFrom] ? CUR.armFrom : 'inf-dir';
+    const fam = ARM_POSES[ENTRADAS[ent].v], cor = CUR.armCor === 'auto' ? (dark ? 'branco' : 'cinza') : CUR.armCor;
+    // pose escolhida, ou as da mesma família em ordem sorteada: entra a primeira que alcança a borda
     const r5 = rng(CUR.seed + 5), poses = fam.includes(+CUR.armPose) ? [+CUR.armPose] : [...fam].sort(() => r5() - .5);
     for (const pose of poses) {
-      const [gx, gy] = grips[ARMS[pose].at || CUR.armFrom];
+      const plan = armPlan(pose, cor, ent, CUR.armFlip);
+      const [gx, gy] = grips[plan.key];
       // o braço tem tamanho próprio (pela mão): não cresce junto com um logo gigante
-      if (drawArm(ctx, pose, cor, gx, gy, cw, ctx.canvas.height, Math.min(width * .34, cw * .26), sp.baseline)) break;
+      if (drawArm(ctx, pose, cor, gx, gy, cw, ctx.canvas.height, Math.min(width * .34, cw * .26), sp.baseline, plan)) break;
     }
   }
   return { grips, baseline: sp.baseline, width };
@@ -466,7 +469,7 @@ const host = document.getElementById('tpls');
 const LABEL = { azul: 'azul', vermelho: 'vermelho', neutro: 'neutras', serie: 'azul · vermelho · alpha' };
 const FIELD = { projeto: 'projeto', linhas: 'créditos (função: nome, um por linha)', e1: 'etapa 1', e2: 'etapa 2', e3: 'etapa 3', evento: 'evento', funcao: 'função (produção, artista, imprensa, equipe)', d1: 'data 1', d2: 'data 2', d3: 'data 3', d4: 'data 4', vol: 'volume', titulo: 'título', info: 'info', sub: 'subtítulo', data: 'data', hora: 'hora', local: 'local', entrada: 'entrada', destaques: 'destaques (vírgula)', num: 'nº', nome: 'nome', cargo: 'cargo', email: 'e-mail', tel: 'telefone', texto: 'texto' };
 const cards = TPLS.map((T, i) => {
-  const st = { key: T.keys[0], armFrom: 'off', armPose: 'auto', armCor: 'auto', shape: 'off', lava: false, seed: 1000 + i * 77, f: { ...T.fields }, L: { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }, mode: 'girar' };
+  const st = { key: T.keys[0], armFrom: 'off', armPose: 'auto', armCor: 'auto', armFlip: false, shape: 'off', lava: false, seed: 1000 + i * 77, f: { ...T.fields }, L: { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }, F: { dx: 0, dy: 0, s: 1 }, mode: 'girar' };
   const el = document.createElement('article');
   el.className = 'tpl' + (T.wide ? ' wide' : '');
   el.innerHTML = `
@@ -475,13 +478,15 @@ const cards = TPLS.map((T, i) => {
     <div class="tpl-ctl">
       <div class="chips keys">${T.keys.map(k => `<button data-k="${k}" class="${k === st.key ? 'on' : ''}">${LABEL[k]}</button>`).join('')}</div>
       <div class="tpl-as"><span class="mono">assets</span>
-        <label class="mono">braço <select data-as="armFrom"><option value="off">sem</option><option value="baixo">de baixo</option><option value="cima">de cima</option><option value="lado">do lado</option></select></label>
+        <label class="mono">braço <select data-as="armFrom"><option value="off">sem</option>${Object.entries(ENTRADAS).map(([k, e]) => `<option value="${k}">${e.nome}</option>`).join('')}</select></label>
         <label class="mono">pose <select data-as="armPose"><option value="auto">sorteada</option>${Object.entries(ARMS).map(([n, a]) => `<option value="${n}">${a.name}</option>`).join('')}</select></label>
+        <button class="lvb" data-flip>espelhar</button>
         <label class="mono">cor <select data-as="armCor"><option value="auto">auto</option><option value="cinza">cinza</option><option value="branco">branco</option></select></label>
         <label class="mono">forma <select data-as="shape"><option value="off">sem</option><option value="barras">barras</option><option value="circulo">círculo</option><option value="botao">botão</option><option value="moldura">moldura</option><option value="onda">onda</option></select></label>
+        <label class="mono">tamanho da forma <input type="range" min="30" max="300" value="100" data-fsize aria-label="Tamanho da forma"></label>
         <button class="lvb" data-lava>+ lava</button></div>
       <div class="tpl-f">${Object.keys(T.fields).map(k => `<label class="mono">${FIELD[k] || k}${k === 'texto' || k === 'linhas' ? `<textarea data-f="${k}" rows="3"></textarea>` : `<input data-f="${k}">`}</label>`).join('')}</div>
-      <div class="tpl-mv"><span class="mono">logo · arraste na peça</span><div class="chips"><button data-mv="girar" class="on">girar</button><button data-mv="mover">mover</button><button data-zero>zerar</button></div><label class="mono">tamanho <input type="range" min="40" max="220" value="100" data-size aria-label="Tamanho do logo"></label></div>
+      <div class="tpl-mv"><span class="mono">logo · arraste na peça</span><div class="chips"><button data-mv="girar" class="on">girar</button><button data-mv="mover">mover</button><button data-mv="forma" title="arrastar move a forma do kit">forma</button><button data-zero>zerar</button></div><label class="mono">tamanho <input type="range" min="40" max="220" value="100" data-size aria-label="Tamanho do logo"></label></div>
       <div class="tpl-b"><button class="btn" data-remix>remixar</button><button class="btn ghost" data-exp>baixar PNG</button></div>
       ${T.note ? `<p class="mono small dim">${T.note}</p>` : ''}
     </div>`;
@@ -497,19 +502,22 @@ const cards = TPLS.map((T, i) => {
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { st.key = b.dataset.k; el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); syncLava(); later(); }
+    else if ('flip' in b.dataset) { st.armFlip = !st.armFlip; b.classList.toggle('on', st.armFlip); later(); }
     else if ('lava' in b.dataset) { if (b.disabled) return; st.lava = !st.lava; b.classList.toggle('on', st.lava); b.textContent = st.lava ? 'tirar lava' : '+ lava'; later(); }
     else if ('remix' in b.dataset) { st.seed = (Math.random() * 1e9) | 0; later(); }
     else if (b.dataset.mv) { st.mode = b.dataset.mv; el.querySelectorAll('[data-mv]').forEach(x => x.classList.toggle('on', x === b)); }
-    else if ('zero' in b.dataset) { st.L = { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }; el.querySelector('[data-size]').value = 100; later(); }
+    else if ('zero' in b.dataset) { st.L = { q: new THREE.Quaternion(), dx: 0, dy: 0, s: 1 }; st.F = { dx: 0, dy: 0, s: 1 }; el.querySelector('[data-size]').value = 100; el.querySelector('[data-fsize]').value = 100; later(); }
     else if ('exp' in b.dataset) exportCard(T, cv, st);
   });
   el.addEventListener('input', e => {
     if ('size' in e.target.dataset) { st.L.s = e.target.value / 100; later(); return; }
+    if ('fsize' in e.target.dataset) { st.F.s = e.target.value / 100; later(); return; }
     const as = e.target.dataset.as; if (as) {
       st[as] = e.target.value;
       // escolher a pose já define de onde o braço vem
-      if (as === 'armPose' && st.armPose !== 'auto') { st.armFrom = ARMS[st.armPose].from; el.querySelector('[data-as="armFrom"]').value = st.armFrom; }
-      if (as === 'armFrom' && st.armPose !== 'auto' && ARMS[st.armPose].from !== st.armFrom) { st.armPose = 'auto'; el.querySelector('[data-as="armPose"]').value = 'auto'; }
+      // escolher a pose ajusta a entrada para a família dela, mantendo o lado escolhido
+      if (as === 'armPose' && st.armPose !== 'auto') { const side = ENTRADAS[st.armFrom] ? ENTRADAS[st.armFrom].side : 1; st.armFrom = entradaDe(ARMS[st.armPose].from, side); el.querySelector('[data-as="armFrom"]').value = st.armFrom; }
+      if (as === 'armFrom' && st.armPose !== 'auto' && ENTRADAS[st.armFrom] && ARMS[st.armPose].from !== ENTRADAS[st.armFrom].v) { st.armPose = 'auto'; el.querySelector('[data-as="armPose"]').value = 'auto'; }
       st.arm = st.armFrom !== 'off'; later(); return;
     }
     const k = e.target.dataset.f; if (k) { st.f[k] = e.target.value; later(); }
@@ -521,7 +529,8 @@ const cards = TPLS.map((T, i) => {
   cv.addEventListener('pointermove', e => {
     if (!last) return;
     const dx = e.clientX - last[0], dy = e.clientY - last[1]; last = [e.clientX, e.clientY];
-    if (st.mode === 'mover' || e.shiftKey) { const k = 1 / cv.getBoundingClientRect().width; st.L.dx += dx * k; st.L.dy += dy * k; }
+    if (st.mode === 'forma') { const k = 1 / cv.getBoundingClientRect().width; st.F.dx += dx * k; st.F.dy += dy * k; }
+    else if (st.mode === 'mover' || e.shiftKey) { const k = 1 / cv.getBoundingClientRect().width; st.L.dx += dx * k; st.L.dy += dy * k; }
     else { qa.setFromAxisAngle(AY, dx * .012); qb.setFromAxisAngle(AX, dy * .012); st.L.q.premultiply(qa).premultiply(qb).normalize(); }
     later();
   });
@@ -534,7 +543,7 @@ const cards = TPLS.map((T, i) => {
     const step = now => { const k = Math.min(1, (now - t0) / 520), e = 1 - Math.pow(1 - k, 3); st.L.q.slerpQuaternions(from, to, e); draw(); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   };
-  const up = () => { if (!last) return; last = null; cv.classList.remove('grab'); settle(); };
+  const up = () => { if (!last) return; last = null; cv.classList.remove('grab'); if (st.mode === 'girar') settle(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   return { draw, el, T };
 });
